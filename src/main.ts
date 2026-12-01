@@ -4,7 +4,9 @@ import {
   FIXED_STEP_SEC,
   MAX_FRAME_TIME_SEC,
 } from './config/constants';
+import type { LoadedMedia } from './audio/loadMediaFile';
 import { Game } from './game/Game';
+import { MediaPicker } from './ui/MediaPicker';
 import { PauseMenu } from './ui/PauseMenu';
 
 /** Converts requestAnimationFrame timestamps (ms) to seconds. */
@@ -26,6 +28,14 @@ if (context === null) {
 
 const pauseMenu = new PauseMenu(() => game.setPaused(false));
 const game = new Game(context, (isPaused) => (isPaused ? pauseMenu.show() : pauseMenu.hide()));
+
+// Holder object so the loaded media can be read by later code without an unused-variable error.
+// TODO(#6): hand the loaded media to the audio engine for playback.
+const mediaState: { current: LoadedMedia | null } = { current: null };
+// The picker passes null after a failed load, so the state never shows stale media.
+new MediaPicker((media) => {
+  mediaState.current = media;
+});
 
 let lastTimeSec = performance.now() / MS_PER_SEC;
 let accumulatorSec = 0;
