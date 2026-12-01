@@ -1,5 +1,19 @@
-/** All user-facing texts, so a second language needs no code changes. */
+/**
+ * All user-facing texts, so a second language needs no code changes.
+ * Placeholders in curly braces are replaced by the UI.
+ */
 export const STRINGS = {
   pauseTitle: 'Pause',
   pauseResume: 'Weiter',
+  mediaPickerLabel: 'Song oder Video wählen',
+  mediaPickerHint: 'Erlaubte Formate: {formats}',
+  mediaLoading: 'Datei wird geladen …',
+  mediaLoaded: 'Geladen: {fileName} ({duration})',
+  mediaErrorUnsupportedType: 'Dieser Dateityp wird nicht unterstützt. Erlaubt sind: {formats}.',
+  mediaErrorEmpty: 'Die Datei ist leer.',
+  mediaErrorTooLarge: 'Die Datei ist zu groß. Erlaubt sind höchstens {maxSizeMb} MB.',
+  mediaErrorDecodeAudio:
+    'Der Ton dieser Datei konnte nicht gelesen werden. Bitte wähle eine andere Datei oder ein anderes Format, zum Beispiel MP3 oder WAV.',
+  mediaErrorDecodeVideo:
+    'Die Tonspur dieser Videodatei ist nicht lesbar. Bitte wähle eine andere Datei oder ein anderes Format, zum Beispiel WebM oder eine reine Audiodatei (MP3, WAV, OGG).',
 } as const;
