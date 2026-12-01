@@ -50,7 +50,7 @@ export class Player {
     this.velocityYPxPerSec = -JUMP_VELOCITY_PX_PER_SEC;
   }
 
-  /** Whether the cube is currently flattened */
+  /** Whether the cube is currently flattened. */
   private get isSliding(): boolean {
     return this.slideTimeLeftSec > 0;
   }

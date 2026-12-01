@@ -1,4 +1,4 @@
-/** Axis-aligned rectanglee in canvas pixels. */
+/** Axis-aligned rectangle in canvas pixels. */
 export interface Rect {
   xPx: number;
   yPx: number;

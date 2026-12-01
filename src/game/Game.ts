@@ -16,7 +16,7 @@ const SPAWN_LOOKAHEAD_SEC = CANVAS_WIDTH_PX / SCROLL_SPEED_PX_PER_SEC;
 
 /**
  * Central game object: owns all game objects, handles input and
- * runs their update and renderer steps oncee per loop iteration.
+ * runs their update and renderer steps once per loop iteration.
  */
 export class Game {
   private corridor: Corridor;
@@ -74,10 +74,10 @@ export class Game {
   }
 
   /**
-   * Advances the game state by one fixed simulation step
+   * Advances the game state by one fixed simulation step.
    * Does nothing while the game is paused.
    *
-   * @param deltaSec - Duration of the step in seeconds.
+   * @param deltaSec - Duration of the step in seconds.
    */
   update(deltaSec: number): void {
     if (this.isPaused) return;

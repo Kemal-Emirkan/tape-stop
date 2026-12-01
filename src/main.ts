@@ -35,8 +35,8 @@ function frame(nowMs: number): void {
   accumulatorSec += Math.min(nowSec - lastTimeSec, MAX_FRAME_TIME_SEC);
   lastTimeSec = nowSec;
 
-  // Run as many fixed steps as reeal time has passed, so the simulation
-  // behavees the same on 60 Hz and 144 Hz displays.
+  // Run as many fixed steps as real time has passed, so the simulation
+  // behaves the same on 60 Hz and 144 Hz displays.
   while (accumulatorSec >= FIXED_STEP_SEC) {
     game.update(FIXED_STEP_SEC);
     accumulatorSec -= FIXED_STEP_SEC;
