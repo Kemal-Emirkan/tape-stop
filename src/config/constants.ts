@@ -96,3 +96,6 @@ export const OBSTACLE_HIT_COLOR = '#d20f39';
 
 /** Height of the tucked cube while in the air; shrinks from the bottom. */
 export const JUMP_HEIGHT_PX = 20;
+
+/** Lives a player has before they are dead. */
+export const STARTING_LIVES = 3;

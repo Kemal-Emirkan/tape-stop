@@ -80,7 +80,8 @@ export class Game {
    * @param deltaSec - Duration of the step in seconds.
    */
   update(deltaSec: number): void {
-    if (this.isPaused) return;
+    // Freezes the game on death; replaced by tape-stop and game-over screen in #14.
+    if (this.isPaused || this.player.isDead) return;
     this.elapsedSec += deltaSec;
 
     if (this.elapsedSec + SPAWN_LOOKAHEAD_SEC >= this.nextLoopStartSec) this.spawnTestLoop();
@@ -112,8 +113,9 @@ export class Game {
       }
 
       if (rectsOverlap(body, rect)) {
-        // TODO(#?): cost a life and trigger the audio degradation (milestone 4).
+        // TODO(#13): trigger the audio degradation (milestone 4).
         obstacle.hasHit = true;
+        this.player.loseLife();
       }
     }
   }
@@ -135,7 +137,7 @@ export class Game {
       if (e.repeat) return;
       const action = ACTION_BY_KEY.get(e.code);
       if (!action) return;
-      if (this.isPaused && action !== 'pause') return;
+      if ((this.isPaused || this.player.isDead) && action !== 'pause') return;
 
       switch (action) {
         case 'jump':
