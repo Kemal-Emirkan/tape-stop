@@ -1,6 +1,7 @@
 import { CANVAS_WIDTH_PX, OBSTACLE_WIDTH_PX, SCROLL_SPEED_PX_PER_SEC } from '../config/constants';
 import { KEY_BINDINGS, type PlayerAction } from '../config/keyBindings';
 import { TEST_LEVEL, TEST_LEVEL_DURATION_SEC } from '../config/testLevel';
+import { Hud } from '../ui/Hud';
 import { rectsOverlap } from './collision';
 import { Corridor } from './Corridor';
 import { Obstacle } from './Obstacle';
@@ -21,6 +22,7 @@ const SPAWN_LOOKAHEAD_SEC = CANVAS_WIDTH_PX / SCROLL_SPEED_PX_PER_SEC;
 export class Game {
   private corridor: Corridor;
   private player: Player;
+  private hud: Hud;
   private isPaused: boolean;
   private obstacles: Obstacle[];
 
@@ -42,6 +44,7 @@ export class Game {
   ) {
     this.corridor = new Corridor(context);
     this.player = new Player(context);
+    this.hud = new Hud(context);
     this.obstacles = [];
     this.spawnTestLoop();
     this.isPaused = false;
@@ -129,6 +132,7 @@ export class Game {
       if (!obstacle.isDestroyed) obstacle.render(this.elapsedSec);
     }
     this.player.render();
+    this.hud.render(this.player.lives);
   }
 
   /** Maps key presses to game actions; held keys only trigger once. */
