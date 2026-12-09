@@ -30,7 +30,7 @@ if (context === null) {
 
 const musicPlayer = new MusicPlayer();
 
-const pauseMenu = new PauseMenu(() => game.setPaused(false));
+const pauseMenu = new PauseMenu(() => game.setPaused(false), restart, backToMainMenu);
 const game = new Game(
   context,
   (isPaused) => {
@@ -43,6 +43,11 @@ const game = new Game(
     }
   },
   restart,
+  // TODO(#14): replace with tape-stop effect and the real game-over screen.
+  () => {
+    musicPlayer.pause();
+    pauseMenu.showGameOver();
+  },
 );
 
 // Media chosen in the main menu; read on every start and restart.
@@ -66,6 +71,14 @@ function startSong(audioBuffer: AudioBuffer): void {
 function restart(): void {
   if (mediaState.current === null) return;
   startSong(mediaState.current.audioBuffer);
+}
+
+/** Ends the run and returns to the main menu; the loaded song stays selected. */
+function backToMainMenu(): void {
+  game.stop();
+  musicPlayer.stop();
+  pauseMenu.hide();
+  mainMenu.show();
 }
 
 const mainMenu = new MainMenu(restart);

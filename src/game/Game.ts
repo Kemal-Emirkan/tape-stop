@@ -41,11 +41,13 @@ export class Game {
    * @param context - 2D context of the game canvas.
    * @param onPauseChange - Called whenever the game is paused or resumed.
    * @param onRestart - Called when the player presses the restart key.
+   * @param onDeath - Called once when the player loses their last life.
    */
   constructor(
     private context: CanvasRenderingContext2D,
     private onPauseChange: (isPaused: boolean) => void,
     private onRestart: () => void,
+    private onDeath: () => void,
   ) {
     this.corridor = new Corridor(context);
     this.player = new Player(context);
@@ -67,8 +69,9 @@ export class Game {
     this.isRunning = true;
   }
 
-  /** Ends the current run; the game ignores updates and input until the next start. */
+  /** Ends the current run and resets it, so the menu shows a fresh scene behind it. */
   stop(): void {
+    this.resetRun();
     this.isPaused = false;
     this.isRunning = false;
   }
@@ -151,6 +154,10 @@ export class Game {
         // TODO(#13): trigger the audio degradation (milestone 4).
         obstacle.hasHit = true;
         this.player.loseLife();
+        if (this.player.isDead) {
+          this.onDeath();
+          return;
+        }
       }
     }
   }
@@ -174,9 +181,10 @@ export class Game {
       const action = ACTION_BY_KEY.get(e.code);
       if (!action) return;
       if (!this.isRunning) return;
-      // Restart works in every state of a run, pause also after death (interim game over until #14).
-      const isFrozen = this.isPaused || this.player.isDead;
-      if (isFrozen && action !== 'pause' && action !== 'restart') return;
+
+      // After death only restart works; the game-over screen offers the rest (interim until #14).
+      if (this.player.isDead && action !== 'restart') return;
+      if (this.isPaused && action !== 'pause' && action !== 'restart') return;
 
       switch (action) {
         case 'jump':
