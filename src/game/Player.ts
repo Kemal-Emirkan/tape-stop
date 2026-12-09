@@ -13,6 +13,7 @@ import {
   PLAYER_X_PX,
   SLIDE_DURATION_SEC,
   SLIDE_HEIGHT_PX,
+  STARTING_LIVES,
 } from '../config/constants';
 import type { Rect } from './collision';
 
@@ -36,7 +37,25 @@ export class Player {
   /** Remaining attack time; 0 means not attacking. */
   private attackTimeLeftSec = 0;
 
+  /** Remaining lives, 0 means game over. */
+  private livesLeft = STARTING_LIVES;
+
   constructor(private context: CanvasRenderingContext2D) {}
+
+  /** Remaining lives of the current run. */
+  get lives(): number {
+    return this.livesLeft;
+  }
+
+  /** Whether the player has no lives left. */
+  get isDead(): boolean {
+    return this.livesLeft === 0;
+  }
+
+  /** Removes one life; never drops below 0. */
+  loseLife(): void {
+    this.livesLeft = Math.max(0, this.livesLeft - 1);
+  }
 
   /** Whether the cube currently stands on the floor. */
   private get isOnGround(): boolean {

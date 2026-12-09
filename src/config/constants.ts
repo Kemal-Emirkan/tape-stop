@@ -96,3 +96,21 @@ export const OBSTACLE_HIT_COLOR = '#d20f39';
 
 /** Height of the tucked cube while in the air; shrinks from the bottom. */
 export const JUMP_HEIGHT_PX = 20;
+
+/** Lives a player has before they are dead. */
+export const STARTING_LIVES = 3;
+
+/** Edge length of one life icon in the HUD. */
+export const HUD_LIFE_SIZE_PX = 20;
+
+/** Space between two life icons. */
+export const HUD_LIFE_GAP_PX = 8;
+
+/** Distance of the HUD from the canvas edges. */
+export const HUD_MARGIN_PX = 16;
+
+/** Color of a life the player still has. */
+export const HUD_LIFE_COLOR = PLAYER_COLOR;
+
+/** Color of a life that is already lost. */
+export const HUD_LIFE_LOST_COLOR = '#585b70';
