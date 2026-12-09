@@ -30,7 +30,7 @@
         height: 100%;
       }
 
-      #pause-menu {
+      .overlay {
         position: absolute;
         inset: 0;
         display: flex;
@@ -43,18 +43,12 @@
       }
 
       /* display:flex above would otherwise override the hidden attribute */
-      #pause-menu[hidden] {
+      .overlay[hidden] {
         display: none;
       }
 
       #media-picker {
-        position: fixed;
-        top: 0.5rem;
-        left: 0.5rem;
         max-width: 24rem;
-        padding: 0.5rem 0.75rem;
-        background: rgba(0, 0, 0, 0.6);
-        color: #fff;
         font: 0.875rem sans-serif;
       }
 
@@ -66,17 +60,23 @@
   <body>
     <div id="stage">
       <canvas id="game"></canvas>
-      <div id="pause-menu" hidden>
+      <div id="main-menu" class="overlay">
+        <h1 id="main-title"></h1>
+        <div id="media-picker">
+          <label id="media-label" for="media-input"></label>
+          <input id="media-input" type="file" />
+          <div id="media-hint"></div>
+          <div id="media-status" role="status"></div>
+          <div id="media-error" role="alert"></div>
+        </div>
+        <!-- TODO(#17): preset selection and demo song. -->
+        <!-- TODO(#18): settings button. -->
+        <button id="main-start" hidden></button>
+      </div>
+      <div id="pause-menu" class="overlay" hidden>
         <h2 id="pause-title"></h2>
         <button id="pause-resume"></button>
       </div>
-    </div>
-    <div id="media-picker">
-      <label id="media-label" for="media-input"></label>
-      <input id="media-input" type="file" />
-      <div id="media-hint"></div>
-      <div id="media-status" role="status"></div>
-      <div id="media-error" role="alert"></div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -3,6 +3,8 @@
  * Placeholders in curly braces are replaced by the UI.
  */
 export const STRINGS = {
+  mainMenuTitle: 'Tape Stop',
+  mainMenuStart: 'Start',
   pauseTitle: 'Pause',
   pauseResume: 'Weiter',
   mediaPickerLabel: 'Song oder Video wählen',
