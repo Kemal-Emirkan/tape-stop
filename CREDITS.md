@@ -8,9 +8,7 @@ Jeder neue Eintrag gehört in denselben Commit wie die Mediendatei.
 | --------------------------------- | ------------------------ | -------------------------------------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `public/songs/tape-stop-demo.ogg` | Tape Stop Demo (128 BPM) | Berkan Akcay (Strudel-Code KI-generiert mit Claude, Anthropic) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Erstellt mit [Strudel](https://strudel.cc), alle Klänge synthetisch erzeugt (keine Samples). Code: `docs/songs/tape-stop-demo.strudel` |
 
-(Vorschhlag statt tabelle?)
-
-## Songs
+## Songs (Vorschhlag statt tabelle?)
 
 ### `public/songs/tape-stop-demo.ogg`
 
