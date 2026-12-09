@@ -26,6 +26,9 @@ export class Game {
   private isPaused: boolean;
   private obstacles: Obstacle[];
 
+  /** Whether a song run is active; false while the main menu is shown. */
+  private isRunning: boolean;
+
   /** Game time; only advances while not paused. */
   private elapsedSec = 0;
 
@@ -37,18 +40,47 @@ export class Game {
    *
    * @param context - 2D context of the game canvas.
    * @param onPauseChange - Called whenever the game is paused or resumed.
+   * @param onRestart - Called when the player presses the restart key.
    */
   constructor(
     private context: CanvasRenderingContext2D,
     private onPauseChange: (isPaused: boolean) => void,
+    private onRestart: () => void,
   ) {
     this.corridor = new Corridor(context);
     this.player = new Player(context);
     this.hud = new Hud(context);
     this.obstacles = [];
-    this.spawnTestLoop();
     this.isPaused = false;
+    this.isRunning = false;
+    this.resetRun();
     this.listenForInput();
+  }
+
+  /**
+   * Starts a fresh run from the beginning, also from a paused or dead state.
+   * Does not notify onPauseChange, the caller handles menus and music itself.
+   */
+  start(): void {
+    this.resetRun();
+    this.isPaused = false;
+    this.isRunning = true;
+  }
+
+  /** Ends the current run; the game ignores updates and input until the next start. */
+  stop(): void {
+    this.isPaused = false;
+    this.isRunning = false;
+  }
+
+  /** Puts every game object back to the start of a run. */
+  private resetRun(): void {
+    this.corridor = new Corridor(this.context);
+    this.player = new Player(this.context);
+    this.obstacles = [];
+    this.elapsedSec = 0;
+    this.nextLoopStartSec = 0;
+    this.spawnTestLoop();
   }
 
   /**
@@ -78,13 +110,13 @@ export class Game {
 
   /**
    * Advances the game state by one fixed simulation step.
-   * Does nothing while the game is paused.
+   * Does nothing before the start, while paused, or after death.
    *
    * @param deltaSec - Duration of the step in seconds.
    */
   update(deltaSec: number): void {
     // Freezes the game on death; replaced by tape-stop and game-over screen in #14.
-    if (this.isPaused || this.player.isDead) return;
+    if (!this.isRunning || this.isPaused || this.player.isDead) return;
     this.elapsedSec += deltaSec;
 
     if (this.elapsedSec + SPAWN_LOOKAHEAD_SEC >= this.nextLoopStartSec) this.spawnTestLoop();
@@ -141,7 +173,10 @@ export class Game {
       if (e.repeat) return;
       const action = ACTION_BY_KEY.get(e.code);
       if (!action) return;
-      if ((this.isPaused || this.player.isDead) && action !== 'pause') return;
+      if (!this.isRunning) return;
+      // Restart works in every state of a run, pause also after death (interim game over until #14).
+      const isFrozen = this.isPaused || this.player.isDead;
+      if (isFrozen && action !== 'pause' && action !== 'restart') return;
 
       switch (action) {
         case 'jump':
@@ -155,6 +190,9 @@ export class Game {
           break;
         case 'pause':
           this.togglePause();
+          break;
+        case 'restart':
+          this.onRestart();
           break;
         default: {
           // Fails to compile if a new PlayerAction has no case above.

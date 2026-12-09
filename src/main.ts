@@ -31,16 +31,21 @@ const musicPlayer = new MusicPlayer();
 let isGamePaused = false;
 
 const pauseMenu = new PauseMenu(() => game.setPaused(false));
-const game = new Game(context, (isPaused) => {
-  isGamePaused = isPaused;
-  if (isPaused) {
-    pauseMenu.show();
-    musicPlayer.pause();
-  } else {
-    pauseMenu.hide();
-    musicPlayer.resume();
-  }
-});
+const game = new Game(
+  context,
+  (isPaused) => {
+    isGamePaused = isPaused;
+    if (isPaused) {
+      pauseMenu.show();
+      musicPlayer.pause();
+    } else {
+      pauseMenu.hide();
+      musicPlayer.resume();
+    }
+  },
+  // TODO(#16): replaced by restart() in package 2.
+  () => {},
+);
 
 // Holder object so the loaded media can be read by later code without an unused-variable error.
 const mediaState: { current: LoadedMedia | null } = { current: null };
