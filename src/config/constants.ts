@@ -114,3 +114,9 @@ export const HUD_LIFE_COLOR = PLAYER_COLOR;
 
 /** Color of a life that is already lost. */
 export const HUD_LIFE_LOST_COLOR = '#585b70';
+
+/** Time the dead cube freeezes in place before it hops, like a classic plattformer death. */
+export const DEATH_PAUSE_SEC = 0.5;
+
+/** Upward start speed of the death hop. Peak height is v² / (2 * g) = 102 px. */
+export const DEATH_HOP_VELOCITY_PX_PER_SEC = 700;

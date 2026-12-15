@@ -35,6 +35,9 @@ export class Game {
   /** Game time at which the next repetition of the test level starts. */
   private nextLoopStartSec = 0;
 
+  /** Set once the dead cube has left the canvas; the run stands still from then on. */
+  private isGameOver = false;
+
   /**
    * Creates all game objects and starts listening for keyboard input.
    *
@@ -43,6 +46,7 @@ export class Game {
    * @param onRestart - Called when the player presses the restart key.
    * @param onHit - Called when the player loses a life but is still alive.
    * @param onDeath - Called once when the player loses their last life.
+   * @param onGameOver - Called once when the death animation has finished.
    * @param getSongTimeSec - Returns the current song position; obstacles follow it.
    */
   constructor(
@@ -51,6 +55,7 @@ export class Game {
     private onRestart: () => void,
     private onHit: (obstacleType: ObstacleType, livesLeft: number) => void,
     private onDeath: () => void,
+    private onGameOver: () => void,
     private getSongTimeSec: () => number,
   ) {
     this.corridor = new Corridor(context);
@@ -87,6 +92,7 @@ export class Game {
     this.obstacles = [];
     this.songTimeSec = 0;
     this.nextLoopStartSec = 0;
+    this.isGameOver = false;
     this.spawnTestLoop();
   }
 
@@ -117,13 +123,13 @@ export class Game {
 
   /**
    * Advances the game state by one fixed simulation step.
-   * Does nothing before the start, while paused, or after death.
+   * Does nothing before the start, while paused, or after game over.
+   * After death the world keeps following the song time, which runs down with the tape stop.
    *
    * @param deltaSec - Duration of the step in seconds.
    */
   update(deltaSec: number): void {
-    // Freezes the game on death; replaced by tape-stop and game-over screen in #14.
-    if (!this.isRunning || this.isPaused || this.player.isDead) return;
+    if (!this.isRunning || this.isPaused || this.isGameOver) return;
     this.songTimeSec = this.getSongTimeSec();
 
     if (this.songTimeSec + SPAWN_LOOKAHEAD_SEC >= this.nextLoopStartSec) this.spawnTestLoop();
@@ -135,7 +141,13 @@ export class Game {
     this.corridor.update(this.songTimeSec);
     // TODO(#13): decide in playtests whether player physics should follow the song time too.
     this.player.update(deltaSec);
-    this.checkCollisions();
+
+    if (!this.player.isDead) {
+      this.checkCollisions();
+    } else if (this.player.hasFallenOut) {
+      this.isGameOver = true;
+      this.onGameOver();
+    }
   }
 
   /**
@@ -187,7 +199,7 @@ export class Game {
       if (!action) return;
       if (!this.isRunning) return;
 
-      // After death only restart works; the game-over screen offers the rest (interim until #14).
+      // After death only restart works; the game-over screen offers the rest.
       if (this.player.isDead && action !== 'restart') return;
       if (this.isPaused && action !== 'pause' && action !== 'restart') return;
 

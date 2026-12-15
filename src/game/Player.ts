@@ -4,6 +4,8 @@ import {
   ATTACK_HEIGHT_PX,
   ATTACK_RANGE_PX,
   CANVAS_HEIGHT_PX,
+  DEATH_HOP_VELOCITY_PX_PER_SEC,
+  DEATH_PAUSE_SEC,
   FLOOR_HEIGHT_PX,
   GRAVITY_PX_PER_SEC2,
   JUMP_HEIGHT_PX,
@@ -40,6 +42,9 @@ export class Player {
   /** Remaining lives, 0 means game over. */
   private livesLeft = STARTING_LIVES;
 
+  /** Remaining freeze time of the death animation before the hop. */
+  private deathPauseLeftSec = 0;
+
   constructor(private context: CanvasRenderingContext2D) {}
 
   /** Remaining lives of the current run. */
@@ -52,9 +57,21 @@ export class Player {
     return this.livesLeft === 0;
   }
 
-  /** Removes one life; never drops below 0. */
+  /** Removes one life; never drops below 0. The last life starts the death animation. */
   loseLife(): void {
     this.livesLeft = Math.max(0, this.livesLeft - 1);
+    if (!this.isDead) return;
+
+    this.slideTimeLeftSec = 0;
+    this.attackTimeLeftSec = 0;
+    this.deathPauseLeftSec = DEATH_PAUSE_SEC;
+    // Applied once the pause is over; the cube hops up and then falls through the floor.
+    this.velocityYPxPerSec = -DEATH_HOP_VELOCITY_PX_PER_SEC;
+  }
+
+  /** Whether the dead cube has fallen out of the bottom of the canvas. */
+  get hasFallenOut(): boolean {
+    return this.isDead && this.yPx >= CANVAS_HEIGHT_PX;
   }
 
   /** Whether the cube currently stands on the floor. */
@@ -96,6 +113,10 @@ export class Player {
    * @param deltaSec - Duration of the step in seconds.
    */
   update(deltaSec: number): void {
+    if (this.isDead) {
+      this.updateDeath(deltaSec);
+      return;
+    }
     this.slideTimeLeftSec = Math.max(0, this.slideTimeLeftSec - deltaSec);
     this.attackTimeLeftSec = Math.max(0, this.attackTimeLeftSec - deltaSec);
 
@@ -110,12 +131,31 @@ export class Player {
       this.velocityYPxPerSec = 0;
     }
   }
+
+  /**
+   * Death animation: freezes in place, then falls with gravity and ignores the floor.
+   *
+   * @param deltaSec - Duration of the step in seconds.
+   */
+  private updateDeath(deltaSec: number): void {
+    if (this.deathPauseLeftSec > 0) {
+      this.deathPauseLeftSec = Math.max(0, this.deathPauseLeftSec - deltaSec);
+      return;
+    }
+    this.velocityYPxPerSec += GRAVITY_PX_PER_SEC2 * deltaSec;
+    this.yPx += this.velocityYPxPerSec * deltaSec;
+  }
+
   /**
    * Body of the cube; flattened while sliding, tucked while in the air.
    *
    * @returns Rectangle in canvas pixels.
    */
   getHitbox(): Rect {
+    // The dead cube keeps its full shape, also below the floor line.
+    if (this.isDead) {
+      return { xPx: PLAYER_X_PX, yPx: this.yPx, widthPx: PLAYER_SIZE_PX, heightPx: PLAYER_SIZE_PX };
+    }
     if (!this.isOnGround) {
       // Tucked: the top edge stays, the bottom pulls up towards the middle.
       return { xPx: PLAYER_X_PX, yPx: this.yPx, widthPx: PLAYER_SIZE_PX, heightPx: JUMP_HEIGHT_PX };

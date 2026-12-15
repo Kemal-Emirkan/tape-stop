@@ -21,10 +21,10 @@ export class Hud {
   constructor(private context: CanvasRenderingContext2D) {}
 
   /**
- * Draws one icon per starting life; lost lives stay visible in a muted color.
- *
- * @param livesLeft - Lives the player still has.
- */
+   * Draws one icon per starting life; lost lives stay visible in a muted color.
+   *
+   * @param livesLeft - Lives the player still has.
+   */
   render(livesLeft: number): void {
     for (let i = 0; i < STARTING_LIVES; i++) {
       this.context.fillStyle = i < livesLeft ? HUD_LIFE_COLOR : HUD_LIFE_LOST_COLOR;

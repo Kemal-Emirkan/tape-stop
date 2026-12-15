@@ -10,6 +10,7 @@ export const STRINGS = {
   pauseRestart: 'Neustart',
   pauseMainMenu: 'Hauptmenü',
   gameOverTitle: 'Game Over',
+  gameOverProgress: '{percent} % des Songs geschafft',
   mediaPickerLabel: 'Song oder Video wählen',
   mediaPickerHint: 'Erlaubte Formate: {formats}',
   mediaLoading: 'Datei wird geladen …',

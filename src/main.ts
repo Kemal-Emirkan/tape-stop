@@ -32,6 +32,9 @@ if (context === null) {
 
 const musicPlayer = new MusicPlayer();
 
+// Song progress at the fatal hit; shown once the death animation is over.
+let progressAtDeathRatio = 0;
+
 const pauseMenu = new PauseMenu(() => game.setPaused(false), restart, backToMainMenu);
 const game = new Game(
   context,
@@ -50,11 +53,12 @@ const game = new Game(
     const levelIndex = STARTING_LIVES - livesLeft - 1;
     getAudioGraph().degradation.trigger(obstacleType, levelIndex);
   },
-  // TODO(#14): replace with the real game-over screen.
   () => {
+    // Read before the tape stop, which still moves the song time on while it runs down.
+    progressAtDeathRatio = musicPlayer.getProgressRatio();
     musicPlayer.tapeStop();
-    pauseMenu.showGameOver();
   },
+  () => pauseMenu.showGameOver(progressAtDeathRatio),
   () => musicPlayer.getSongTimeSec(),
 );
 
