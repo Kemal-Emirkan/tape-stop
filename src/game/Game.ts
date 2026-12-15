@@ -1,6 +1,7 @@
 import { CANVAS_WIDTH_PX, OBSTACLE_WIDTH_PX, SCROLL_SPEED_PX_PER_SEC } from '../config/constants';
 import { KEY_BINDINGS, type PlayerAction } from '../config/keyBindings';
 import { TEST_LEVEL, TEST_LEVEL_DURATION_SEC } from '../config/testLevel';
+import { Hud } from '../ui/Hud';
 import { rectsOverlap } from './collision';
 import { Corridor } from './Corridor';
 import { Obstacle } from './Obstacle';
@@ -21,6 +22,7 @@ const SPAWN_LOOKAHEAD_SEC = CANVAS_WIDTH_PX / SCROLL_SPEED_PX_PER_SEC;
 export class Game {
   private corridor: Corridor;
   private player: Player;
+  private hud: Hud;
   private isPaused: boolean;
   private obstacles: Obstacle[];
 
@@ -42,6 +44,7 @@ export class Game {
   ) {
     this.corridor = new Corridor(context);
     this.player = new Player(context);
+    this.hud = new Hud(context);
     this.obstacles = [];
     this.spawnTestLoop();
     this.isPaused = false;
@@ -80,7 +83,8 @@ export class Game {
    * @param deltaSec - Duration of the step in seconds.
    */
   update(deltaSec: number): void {
-    if (this.isPaused) return;
+    // Freezes the game on death; replaced by tape-stop and game-over screen in #14.
+    if (this.isPaused || this.player.isDead) return;
     this.elapsedSec += deltaSec;
 
     if (this.elapsedSec + SPAWN_LOOKAHEAD_SEC >= this.nextLoopStartSec) this.spawnTestLoop();
@@ -112,8 +116,9 @@ export class Game {
       }
 
       if (rectsOverlap(body, rect)) {
-        // TODO(#?): cost a life and trigger the audio degradation (milestone 4).
+        // TODO(#13): trigger the audio degradation (milestone 4).
         obstacle.hasHit = true;
+        this.player.loseLife();
       }
     }
   }
@@ -127,6 +132,7 @@ export class Game {
       if (!obstacle.isDestroyed) obstacle.render(this.elapsedSec);
     }
     this.player.render();
+    this.hud.render(this.player.lives);
   }
 
   /** Maps key presses to game actions; held keys only trigger once. */
@@ -135,7 +141,7 @@ export class Game {
       if (e.repeat) return;
       const action = ACTION_BY_KEY.get(e.code);
       if (!action) return;
-      if (this.isPaused && action !== 'pause') return;
+      if ((this.isPaused || this.player.isDead) && action !== 'pause') return;
 
       switch (action) {
         case 'jump':
