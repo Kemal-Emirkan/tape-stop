@@ -50,9 +50,9 @@ const game = new Game(
     const levelIndex = STARTING_LIVES - livesLeft - 1;
     getAudioGraph().degradation.trigger(obstacleType, levelIndex);
   },
-  // TODO(#14): replace with tape-stop effect and the real game-over screen.
+  // TODO(#14): replace with the real game-over screen.
   () => {
-    musicPlayer.pause();
+    musicPlayer.tapeStop();
     pauseMenu.showGameOver();
   },
 );

@@ -1,17 +1,21 @@
-import { getAudioContext } from './audioContext';
+import { getAudioContext, resumeAudio, suspendAudio } from './audioContext';
 import { getAudioGraph } from './audioGraph';
 
-/** Playback state of the music player. */
-export type PlaybackState = 'stopped' | 'playing' | 'paused' | 'ended';
+/**
+ * Playback state of the music player. "tapeStopping" while the tape stop runs down,
+ * "tapeStopped" once the music stands still after it.
+ */
+export type PlaybackState =
+  'stopped' | 'playing' | 'paused' | 'ended' | 'tapeStopping' | 'tapeStopped';
 
 /**
  * Plays a decoded song through the degradation chain and the music
  * gain of the audio graph. The song position is derived from
- * AudioContext.currentTime, the master clock of the game.
+ * AudioContext.currentTime, the master clock of the game, via the media
+ * clock of the degradation chain, which accounts for the playback rate.
  *
- * A source node can only be started once, so pausing stops the
- * node and remembers the position, and resuming starts
- * a new node from that position.
+ * Pausing suspends the audio context instead of stopping the source node,
+ * so sound, effect courses and song time freeze together.
  */
 export class MusicPlayer {
   private context: AudioContext | null = null;
@@ -19,11 +23,14 @@ export class MusicPlayer {
   private source: AudioBufferSourceNode | null = null;
   private currentState: PlaybackState = 'stopped';
 
-  /** Song position at the last start or resume, and while paused or ended. */
+  /**
+   * Song position while no source plays: 0 when stopped, the duration when ended,
+   * the standstill position after a tape stop.
+   */
   private positionSec = 0;
 
-  /** Value of AudioContext.currentTime at the last start or resume. */
-  private contextStartTimeSec = 0;
+  /** Media clock of the degradation chain when the current source started. */
+  private mediaClockAtStartSec = 0;
 
   /** Current playback state. */
   get state(): PlaybackState {
@@ -37,44 +44,60 @@ export class MusicPlayer {
    */
   play(audioBuffer: AudioBuffer): void {
     this.detachSource();
+    resumeAudio();
     this.context = getAudioContext();
     this.audioBuffer = audioBuffer;
-    this.startSourceAt(0);
+    this.startSource();
   }
 
   /** Pauses the song and keeps its position. Does nothing unless the song is playing. */
   pause(): void {
     if (this.currentState !== 'playing') return;
-    this.positionSec = this.getSongTimeSec();
-    this.detachSource();
     this.currentState = 'paused';
+    suspendAudio();
   }
 
   /** Continues a paused song from where it stopped. Does nothing unless the song is paused. */
   resume(): void {
     if (this.currentState !== 'paused') return;
-    this.startSourceAt(this.positionSec);
+    this.currentState = 'playing';
+    resumeAudio();
+  }
+
+  /**
+   * Slows the song down to a standstill (tape stop) and ends the source node once it
+   * stands still. The song time freezes where the music stopped. Does nothing unless
+   * the song is playing.
+   */
+  tapeStop(): void {
+    if (this.currentState !== 'playing' || this.source === null) return;
+
+    this.currentState = 'tapeStopping';
+    const standstillTimeSec = getAudioGraph().degradation.tapeStop();
+    // Scheduled on the audio clock, so no JS timer has to be cancelled on restart.
+    this.source.stop(standstillTimeSec);
   }
 
   /** Stops the song and resets the position to the start. */
   stop(): void {
     this.detachSource();
+    resumeAudio();
     this.audioBuffer = null;
     this.positionSec = 0;
     this.currentState = 'stopped';
   }
 
   /**
-   * Returns the current position in the song, derived from the audio clock.
-   * It stands still while paused and never exceeds the duration.
+   * Returns the current position in the song, derived from the audio clock and the
+   * playback rate. It stands still while paused and never exceeds the duration.
    *
    * @returns Song position in seconds.
    */
   getSongTimeSec(): number {
-    if (this.currentState !== 'playing' || this.context === null) return this.positionSec;
+    if (this.source === null || this.context === null) return this.positionSec;
 
-    const elapsedSec = this.context.currentTime - this.contextStartTimeSec;
-    return Math.min(this.positionSec + elapsedSec, this.getDurationSec());
+    const mediaClockSec = getAudioGraph().degradation.getMediaClockSec(this.context.currentTime);
+    return Math.min(mediaClockSec - this.mediaClockAtStartSec, this.getDurationSec());
   }
 
   /**
@@ -96,24 +119,22 @@ export class MusicPlayer {
     return durationSec === 0 ? 0 : this.getSongTimeSec() / durationSec;
   }
 
-  /**
-   * Creates a new source node, connects it to the music gain and starts it.
-   *
-   * @param startPositionSec - Song position to start from, in seconds.
-   */
-  private startSourceAt(startPositionSec: number): void {
+  /** Creates a new source node, connects it to the degradation chain and starts it from the beginning. */
+  private startSource(): void {
     if (this.context === null || this.audioBuffer === null) return;
 
+    const degradation = getAudioGraph().degradation;
     const source = this.context.createBufferSource();
     source.buffer = this.audioBuffer;
-    source.connect(getAudioGraph().degradation.input);
+    source.connect(degradation.input);
+    degradation.setPlaybackRateParam(source.playbackRate);
     source.onended = () => this.handleEnded(source);
 
-    this.positionSec = startPositionSec;
-    this.contextStartTimeSec = this.context.currentTime;
+    const startTimeSec = this.context.currentTime;
+    this.mediaClockAtStartSec = degradation.getMediaClockSec(startTimeSec);
     this.source = source;
     this.currentState = 'playing';
-    source.start(this.contextStartTimeSec, startPositionSec);
+    source.start(startTimeSec);
   }
 
   /**
@@ -127,20 +148,37 @@ export class MusicPlayer {
     this.source = null;
     source.onended = null;
     source.stop();
-    source.disconnect();
+    this.releaseSource(source);
   }
 
   /**
-   * Handles the end of a source node: the state becomes "ended" and nothing else happens.
+   * Handles the end of a source node. After a tape stop the position stays where the
+   * music stood still; otherwise the song ran to its end.
    *
    * @param source - The source node that has finished.
    */
   private handleEnded(source: AudioBufferSourceNode): void {
     if (this.source !== source) return;
 
+    if (this.currentState === 'tapeStopping') {
+      // Read before the source is released; getSongTimeSec needs it.
+      this.positionSec = this.getSongTimeSec();
+      this.currentState = 'tapeStopped';
+    } else {
+      this.positionSec = this.getDurationSec();
+      this.currentState = 'ended';
+    }
     this.source = null;
+    this.releaseSource(source);
+  }
+
+  /**
+   * Disconnects a finished source node from the audio graph and the rate effect.
+   *
+   * @param source - Source node that no longer plays.
+   */
+  private releaseSource(source: AudioBufferSourceNode): void {
     source.disconnect();
-    this.positionSec = this.getDurationSec();
-    this.currentState = 'ended';
+    getAudioGraph().degradation.setPlaybackRateParam(null);
   }
 }

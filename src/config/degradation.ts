@@ -1,23 +1,28 @@
 import { BASS_BAND_MAX_HZ, MID_BAND_MAX_HZ } from './analysis';
 import type { ObstacleType } from './testLevel';
 
-/** Audio effects that can punish a hit; each one owns its own node in the music chain. */
-export type DegradationKind = 'lowCut' | 'midCut' | 'highCut' | 'lowpass' | 'distortion';
+/**
+ * Audio effects that can punish a hit. Each one owns its own node in the music chain,
+ * except playbackRate, which drives the rate of the music source itself.
+ */
+export type DegradationKind =
+  'lowCut' | 'midCut' | 'highCut' | 'lowpass' | 'distortion' | 'playbackRate';
 
 /**
  * Effects triggered per obstacle type. The band of the missed obstacle drops out
- * (bass -> floor, mid -> middle, highs -> ceiling), distortion grows with every hit.
+ * (bass -> floor, mid -> middle, highs -> ceiling); distortion and slowdown grow with every hit.
  */
 export const DEGRADATIONS_BY_OBSTACLE: Readonly<Record<ObstacleType, readonly DegradationKind[]>> =
   {
-    floor: ['lowCut', 'distortion'],
-    middle: ['midCut', 'distortion'],
-    ceiling: ['highCut', 'lowpass', 'distortion'],
+    floor: ['lowCut', 'distortion', 'playbackRate'],
+    middle: ['midCut', 'distortion', 'playbackRate'],
+    ceiling: ['highCut', 'lowpass', 'distortion', 'playbackRate'],
   };
 
 /**
  * Value of each effect while inactive, so the music passes unchanged.
- * Units: cuts in dB, lowpass in Hz, distortion as wet ratio from 0 to 1.
+ * Units: cuts in dB, lowpass in Hz, distortion as wet ratio from 0 to 1,
+ * playbackRate as factor of the normal speed (below 1 is slower and lower in pitch).
  */
 export const DEGRADATION_NEUTRAL_VALUE: Readonly<Record<DegradationKind, number>> = {
   lowCut: 0,
@@ -25,6 +30,7 @@ export const DEGRADATION_NEUTRAL_VALUE: Readonly<Record<DegradationKind, number>
   highCut: 0,
   lowpass: 20000,
   distortion: 0,
+  playbackRate: 1,
 };
 
 /**
@@ -37,6 +43,7 @@ export const DEGRADATION_PEAK_VALUE: Readonly<Record<DegradationKind, readonly n
   highCut: [-12, -18, -24, -30],
   lowpass: [8000, 5000, 3000, 2000],
   distortion: [0.2, 0.35, 0.5, 0.7],
+  playbackRate: [0.9, 0.85, 0.8, 0.7],
 };
 
 /** Time until the effects are back to normal, per hit level (same index as the peaks). */
@@ -47,6 +54,12 @@ export const DEGRADATION_ATTACK_SEC = 0.05;
 
 /** setTargetAtTime reaches about 95% of the target after three time constants. */
 export const RECOVERY_TIME_CONSTANTS = 3;
+
+/** Duration of the tape stop on death, from the current rate down to a standstill. */
+export const TAPE_STOP_SEC = 1.5;
+
+/** Playback rate at the end of the tape stop: the tape stands still. */
+export const TAPE_STOP_RATE = 0;
 
 /** Corner frequency of the low shelf; same edge as the bass band of the analysis. */
 export const LOW_SHELF_HZ = BASS_BAND_MAX_HZ;
