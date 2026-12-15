@@ -98,7 +98,7 @@ export const OBSTACLE_HIT_COLOR = '#d20f39';
 export const JUMP_HEIGHT_PX = 20;
 
 /** Lives a player has before they are dead. */
-export const STARTING_LIVES = 3;
+export const STARTING_LIVES = 5;
 
 /** Edge length of one life icon in the HUD. */
 export const HUD_LIFE_SIZE_PX = 20;
