@@ -29,8 +29,8 @@ export class Game {
   /** Whether a song run is active; false while the main menu is shown. */
   private isRunning: boolean;
 
-  /** Game time; only advances while not paused. */
-  private elapsedSec = 0;
+  /** Song time of the current step; obstacles and corridor are placed by it. Frozen on pause and death. */
+  private songTimeSec = 0;
 
   /** Game time at which the next repetition of the test level starts. */
   private nextLoopStartSec = 0;
@@ -43,6 +43,7 @@ export class Game {
    * @param onRestart - Called when the player presses the restart key.
    * @param onHit - Called when the player loses a life but is still alive.
    * @param onDeath - Called once when the player loses their last life.
+   * @param getSongTimeSec - Returns the current song position; obstacles follow it.
    */
   constructor(
     private context: CanvasRenderingContext2D,
@@ -50,6 +51,7 @@ export class Game {
     private onRestart: () => void,
     private onHit: (obstacleType: ObstacleType, livesLeft: number) => void,
     private onDeath: () => void,
+    private getSongTimeSec: () => number,
   ) {
     this.corridor = new Corridor(context);
     this.player = new Player(context);
@@ -83,7 +85,7 @@ export class Game {
     this.corridor = new Corridor(this.context);
     this.player = new Player(this.context);
     this.obstacles = [];
-    this.elapsedSec = 0;
+    this.songTimeSec = 0;
     this.nextLoopStartSec = 0;
     this.spawnTestLoop();
   }
@@ -122,15 +124,16 @@ export class Game {
   update(deltaSec: number): void {
     // Freezes the game on death; replaced by tape-stop and game-over screen in #14.
     if (!this.isRunning || this.isPaused || this.player.isDead) return;
-    this.elapsedSec += deltaSec;
+    this.songTimeSec = this.getSongTimeSec();
 
-    if (this.elapsedSec + SPAWN_LOOKAHEAD_SEC >= this.nextLoopStartSec) this.spawnTestLoop();
+    if (this.songTimeSec + SPAWN_LOOKAHEAD_SEC >= this.nextLoopStartSec) this.spawnTestLoop();
     // Drop obstacles that have left the canvas on the left.
     this.obstacles = this.obstacles.filter(
-      (obstacle) => obstacle.getRect(this.elapsedSec).xPx + OBSTACLE_WIDTH_PX >= 0,
+      (obstacle) => obstacle.getRect(this.songTimeSec).xPx + OBSTACLE_WIDTH_PX >= 0,
     );
 
-    this.corridor.update(deltaSec);
+    this.corridor.update(this.songTimeSec);
+    // TODO(#13): decide in playtests whether player physics should follow the song time too.
     this.player.update(deltaSec);
     this.checkCollisions();
   }
@@ -145,7 +148,7 @@ export class Game {
 
     for (const obstacle of this.obstacles) {
       if (obstacle.isDestroyed || obstacle.hasHit) continue;
-      const rect = obstacle.getRect(this.elapsedSec);
+      const rect = obstacle.getRect(this.songTimeSec);
 
       if (attack && obstacle.type === 'middle' && rectsOverlap(attack, rect)) {
         obstacle.isDestroyed = true;
@@ -170,7 +173,7 @@ export class Game {
     this.context.clearRect(0, 0, width, height);
     this.corridor.render();
     for (const obstacle of this.obstacles) {
-      if (!obstacle.isDestroyed) obstacle.render(this.elapsedSec);
+      if (!obstacle.isDestroyed) obstacle.render(this.songTimeSec);
     }
     this.player.render();
     this.hud.render(this.player.lives);

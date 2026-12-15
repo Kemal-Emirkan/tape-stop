@@ -55,6 +55,7 @@ const game = new Game(
     musicPlayer.tapeStop();
     pauseMenu.showGameOver();
   },
+  () => musicPlayer.getSongTimeSec(),
 );
 
 // Media chosen in the main menu; read on every start and restart.

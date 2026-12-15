@@ -26,12 +26,12 @@ export class Corridor {
   constructor(private context: CanvasRenderingContext2D) {}
 
   /**
-   * Moves the corridor according to the scroll speed.
+   * Places the corridor where it is at the given song time, so it scrolls in step with the obstacles.
    *
-   * @param deltaSec - Duration of the step in seconds.
+   * @param songTimeSec - Current song time in seconds.
    */
-  update(deltaSec: number): void {
-    this.scrollOffsetPx += SCROLL_SPEED_PX_PER_SEC * deltaSec;
+  update(songTimeSec: number): void {
+    this.scrollOffsetPx = SCROLL_SPEED_PX_PER_SEC * songTimeSec;
   }
 
   /** Draws background, ceiling, floor and the scrolling stripes. */
@@ -44,7 +44,6 @@ export class Corridor {
     ctx.fillStyle = CORRIDOR_WALL_COLOR;
     ctx.fillRect(0, 0, CANVAS_WIDTH_PX, CEILING_HEIGHT_PX);
     ctx.fillRect(0, FLOOR_TOP_PX, CANVAS_WIDTH_PX, FLOOR_HEIGHT_PX);
-
     this.renderStripes();
   }
 

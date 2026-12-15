@@ -1,6 +1,12 @@
 import { getAudioContext, resumeAudio, suspendAudio } from './audioContext';
 import { getAudioGraph } from './audioGraph';
 
+/** Converts performance.now() milliseconds to seconds. */
+const MS_PER_SEC = 1000;
+
+/** Upper bound for extrapolating the audio clock past its last update; guards against audio stalls. */
+const MAX_CLOCK_EXTRAPOLATION_SEC = 0.05;
+
 /**
  * Playback state of the music player. "tapeStopping" while the tape stop runs down,
  * "tapeStopped" once the music stands still after it.
@@ -31,6 +37,12 @@ export class MusicPlayer {
 
   /** Media clock of the degradation chain when the current source started. */
   private mediaClockAtStartSec = 0;
+
+  /** Last observed change of AudioContext.currentTime and when it was seen, on the performance clock. */
+  private clockSample = { contextTimeSec: 0, perfTimeSec: 0 };
+
+  /** Last value of the smoothed audio clock; keeps it from running backwards. */
+  private lastSmoothedTimeSec = 0;
 
   /** Current playback state. */
   get state(): PlaybackState {
@@ -96,8 +108,38 @@ export class MusicPlayer {
   getSongTimeSec(): number {
     if (this.source === null || this.context === null) return this.positionSec;
 
-    const mediaClockSec = getAudioGraph().degradation.getMediaClockSec(this.context.currentTime);
+    const mediaClockSec = getAudioGraph().degradation.getMediaClockSec(
+      this.getSmoothedContextTimeSec(this.context),
+    );
     return Math.min(mediaClockSec - this.mediaClockAtStartSec, this.getDurationSec());
+  }
+
+  /**
+   * Returns AudioContext.currentTime, extrapolated with the performance clock between its
+   * updates. currentTime advances in audio blocks, which makes positions derived from it
+   * stutter. Never earlier than currentTime and never backwards.
+   *
+   * @param context - The running audio context.
+   * @returns Smoothed audio context time in seconds.
+   */
+  private getSmoothedContextTimeSec(context: AudioContext): number {
+    const nowPerfSec = performance.now() / MS_PER_SEC;
+    const contextTimeSec = context.currentTime;
+
+    // While suspended the sample follows the performance clock, so resuming does not jump ahead.
+    if (contextTimeSec !== this.clockSample.contextTimeSec || context.state !== 'running') {
+      this.clockSample = { contextTimeSec, perfTimeSec: nowPerfSec };
+    }
+
+    const extrapolationSec = Math.min(
+      nowPerfSec - this.clockSample.perfTimeSec,
+      MAX_CLOCK_EXTRAPOLATION_SEC,
+    );
+    this.lastSmoothedTimeSec = Math.max(
+      this.clockSample.contextTimeSec + extrapolationSec,
+      this.lastSmoothedTimeSec,
+    );
+    return this.lastSmoothedTimeSec;
   }
 
   /**
