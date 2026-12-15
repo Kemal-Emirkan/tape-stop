@@ -46,6 +46,21 @@
       #pause-menu[hidden] {
         display: none;
       }
+
+      #media-picker {
+        position: fixed;
+        top: 0.5rem;
+        left: 0.5rem;
+        max-width: 24rem;
+        padding: 0.5rem 0.75rem;
+        background: rgba(0, 0, 0, 0.6);
+        color: #fff;
+        font: 0.875rem sans-serif;
+      }
+
+      #media-error {
+        color: #f38ba8;
+      }
     </style>
   </head>
   <body>
@@ -55,6 +70,13 @@
         <h2 id="pause-title"></h2>
         <button id="pause-resume"></button>
       </div>
+    </div>
+    <div id="media-picker">
+      <label id="media-label" for="media-input"></label>
+      <input id="media-input" type="file" />
+      <div id="media-hint"></div>
+      <div id="media-status" role="status"></div>
+      <div id="media-error" role="alert"></div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -4,7 +4,10 @@ import {
   FIXED_STEP_SEC,
   MAX_FRAME_TIME_SEC,
 } from './config/constants';
+import type { LoadedMedia } from './audio/loadMediaFile';
+import { MusicPlayer } from './audio/MusicPlayer';
 import { Game } from './game/Game';
+import { MediaPicker } from './ui/MediaPicker';
 import { PauseMenu } from './ui/PauseMenu';
 
 /** Converts requestAnimationFrame timestamps (ms) to seconds. */
@@ -24,8 +27,34 @@ if (context === null) {
   throw new Error('Canvas 2D context is not available');
 }
 
+const musicPlayer = new MusicPlayer();
+let isGamePaused = false;
+
 const pauseMenu = new PauseMenu(() => game.setPaused(false));
-const game = new Game(context, (isPaused) => (isPaused ? pauseMenu.show() : pauseMenu.hide()));
+const game = new Game(context, (isPaused) => {
+  isGamePaused = isPaused;
+  if (isPaused) {
+    pauseMenu.show();
+    musicPlayer.pause();
+  } else {
+    pauseMenu.hide();
+    musicPlayer.resume();
+  }
+});
+
+// Holder object so the loaded media can be read by later code without an unused-variable error.
+const mediaState: { current: LoadedMedia | null } = { current: null };
+// The picker passes null after a failed load, so the state never shows stale media.
+new MediaPicker((media) => {
+  mediaState.current = media;
+  if (media === null) {
+    musicPlayer.stop();
+    return;
+  }
+  musicPlayer.play(media.audioBuffer);
+  // A song loaded while the game is paused must wait for the resume.
+  if (isGamePaused) musicPlayer.pause();
+});
 
 let lastTimeSec = performance.now() / MS_PER_SEC;
 let accumulatorSec = 0;
