@@ -1,0 +1,59 @@
+// Tape Stop demo track (anime synthwave) - 128 BPM, 4/4, 64 bars = 2:00
+setcpm(128 / 4)
+
+// "Royal road" progression: Fmaj7 - G - Em7 - Am7
+const chords = "<[f3,a3,c4,e4] [g3,b3,d4,f4] [e3,g3,b3,d4] [a3,c4,e4,g4]>"
+
+// drums (fully synthesized, no samples -> no third-party license)
+const kick = note("c2*4").s("sine")
+  .penv(24).pdecay(.08)              // pitch drop = punchy kick
+  .decay(.3).sustain(0).gain(1.2)
+
+const snare = stack(
+  note("~ g3 ~ g3").s("triangle").decay(.08).sustain(0).gain(.4), // body
+  s("~ white ~ white").bpf(2500).decay(.15).sustain(0).gain(.5),  // noise
+)
+
+const hats  = s("white*8").hpf(8000).decay(.03).sustain(0).gain(.3)
+const hat16 = s("white*16").hpf(8000).decay(.03).sustain(0).gain(".3 .15")
+const ohat  = s("[~ white]*4").hpf(7000).decay(.2).sustain(0).gain(.2)
+const roll  = s("white*<4 8 16 16>").bpf(2500).decay(.1).sustain(0)
+  .gain("<.2 .3 .4 .5>")
+
+
+// synths
+const bass = note("<[f1 f2]*4 [g1 g2]*4 [e1 e2]*4 [a1 a2]*4>")
+  .s("sawtooth").lpf(700).decay(.12).sustain(0).gain(.7)
+
+const pad = note(chords).s("supersaw").attack(.4).release(1.5)
+  .lpf(1800).room(.7).gain(.25)
+
+const stabs = note(chords).struct("[~ x]*4").s("supersaw")
+  .decay(.15).sustain(0).lpf(3000).room(.4).gain(.3)
+
+const arp = note("<[f4 a4 c5 e5]*4 [g4 b4 d5 f5]*4 [e4 g4 b4 d5]*4 [a4 c5 e5 g5]*4>")
+  .s("square").decay(.1).sustain(0).lpf(3500).delay(.3).gain(.18)
+
+const lead = note(`<
+  [e5 ~ c5 e5 g5 ~ e5 ~]
+  [f5 ~ d5 f5 a5 ~ g5 ~]
+  [e5 ~ b4 e5 g5 b5 a5 g5]
+  [a5 ~ g5 e5 c5 ~ ~ ~]>`)
+  .s("sawtooth").lpf(4000).attack(.01).release(.3)
+  .vib(5).vibmod(.15).delay(.25).room(.5).gain(.3)
+
+// sections
+const intro  = stack(pad.lpf(sine.range(400, 1800).slow(8)), arp.gain(.1))
+const verse  = stack(kick, snare, hats, bass, pad, arp)
+const build  = stack(pad, stabs, roll, bass.lpf(sine.range(300, 1500).slow(8)))
+const chorus = stack(kick, snare, hat16, ohat, bass, stabs, arp, lead, pad.gain(.15))
+const outro  = stack(pad, arp.gain(.12), hats.gain(.2))
+
+arrange(
+  [8, intro],   // 0:00 quiet, no obstacles
+  [16, verse],  // 0:15
+  [8, build],   // 0:45 snare roll, filter sweep
+  [16, chorus], // 1:00 peak
+  [8, chorus],  // 1:30
+  [8, outro],   // 1:45
+)
