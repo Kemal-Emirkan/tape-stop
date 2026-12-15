@@ -1,5 +1,5 @@
 /** Actions the player can trigger with the keyboard. */
-export type PlayerAction = 'jump' | 'slide' | 'attack' | 'pause';
+export type PlayerAction = 'jump' | 'slide' | 'attack' | 'pause' | 'restart';
 
 /**
  * Keyboard bindings per player action, as KeyboardEvent.code values.
@@ -11,4 +11,5 @@ export const KEY_BINDINGS: Readonly<Record<PlayerAction, string>> = {
   slide: 'KeyD',
   attack: 'KeyG',
   pause: 'Escape',
+  restart: 'KeyR',
 };
