@@ -3,6 +3,7 @@ import {
   CANVAS_WIDTH_PX,
   FIXED_STEP_SEC,
   MAX_FRAME_TIME_SEC,
+  STARTING_LIVES,
 } from './config/constants';
 import type { LoadedMedia } from './audio/loadMediaFile';
 import { MusicPlayer } from './audio/MusicPlayer';
@@ -10,6 +11,7 @@ import { Game } from './game/Game';
 import { MediaPicker } from './ui/MediaPicker';
 import { PauseMenu } from './ui/PauseMenu';
 import { MainMenu } from './ui/MainMenu';
+import { getAudioGraph } from './audio/audioGraph';
 
 /** Converts requestAnimationFrame timestamps (ms) to seconds. */
 const MS_PER_SEC = 1000;
@@ -43,6 +45,11 @@ const game = new Game(
     }
   },
   restart,
+  (obstacleType, livesLeft) => {
+    // First hit is level 0; the hit that ends the run is handled by onDeath.
+    const levelIndex = STARTING_LIVES - livesLeft - 1;
+    getAudioGraph().degradation.trigger(obstacleType, levelIndex);
+  },
   // TODO(#14): replace with tape-stop effect and the real game-over screen.
   () => {
     musicPlayer.pause();
@@ -64,6 +71,7 @@ function startSong(audioBuffer: AudioBuffer): void {
   mainMenu.hide();
   pauseMenu.hide();
   game.start();
+  getAudioGraph().degradation.reset();
   musicPlayer.play(audioBuffer);
 }
 
@@ -76,6 +84,7 @@ function restart(): void {
 /** Ends the run and returns to the main menu; the loaded song stays selected. */
 function backToMainMenu(): void {
   game.stop();
+  getAudioGraph().degradation.reset();
   musicPlayer.stop();
   pauseMenu.hide();
   mainMenu.show();

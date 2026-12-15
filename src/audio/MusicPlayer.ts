@@ -5,11 +5,13 @@ import { getAudioGraph } from './audioGraph';
 export type PlaybackState = 'stopped' | 'playing' | 'paused' | 'ended';
 
 /**
- * Plays a decoded song through the music gain of the audio graph. The song
- * position is derived from AudioContext.currentTime, the master clock of the game.
+ * Plays a decoded song through the degradation chain and the music
+ * gain of the audio graph. The song position is derived from
+ * AudioContext.currentTime, the master clock of the game.
  *
- * A source node can only be started once, so pausing stops the node and remembers
- * the position, and resuming starts a new node from that position.
+ * A source node can only be started once, so pausing stops the
+ * node and remembers the position, and resuming starts
+ * a new node from that position.
  */
 export class MusicPlayer {
   private context: AudioContext | null = null;
@@ -104,7 +106,7 @@ export class MusicPlayer {
 
     const source = this.context.createBufferSource();
     source.buffer = this.audioBuffer;
-    source.connect(getAudioGraph().musicGain);
+    source.connect(getAudioGraph().degradation.input);
     source.onended = () => this.handleEnded(source);
 
     this.positionSec = startPositionSec;

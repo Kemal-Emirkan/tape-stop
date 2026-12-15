@@ -1,6 +1,6 @@
 import { CANVAS_WIDTH_PX, OBSTACLE_WIDTH_PX, SCROLL_SPEED_PX_PER_SEC } from '../config/constants';
 import { KEY_BINDINGS, type PlayerAction } from '../config/keyBindings';
-import { TEST_LEVEL, TEST_LEVEL_DURATION_SEC } from '../config/testLevel';
+import { TEST_LEVEL, TEST_LEVEL_DURATION_SEC, type ObstacleType } from '../config/testLevel';
 import { Hud } from '../ui/Hud';
 import { rectsOverlap } from './collision';
 import { Corridor } from './Corridor';
@@ -41,12 +41,14 @@ export class Game {
    * @param context - 2D context of the game canvas.
    * @param onPauseChange - Called whenever the game is paused or resumed.
    * @param onRestart - Called when the player presses the restart key.
+   * @param onHit - Called when the player loses a life but is still alive.
    * @param onDeath - Called once when the player loses their last life.
    */
   constructor(
     private context: CanvasRenderingContext2D,
     private onPauseChange: (isPaused: boolean) => void,
     private onRestart: () => void,
+    private onHit: (obstacleType: ObstacleType, livesLeft: number) => void,
     private onDeath: () => void,
   ) {
     this.corridor = new Corridor(context);
@@ -151,13 +153,13 @@ export class Game {
       }
 
       if (rectsOverlap(body, rect)) {
-        // TODO(#13): trigger the audio degradation (milestone 4).
         obstacle.hasHit = true;
         this.player.loseLife();
         if (this.player.isDead) {
           this.onDeath();
           return;
         }
+        this.onHit(obstacle.type, this.player.lives);
       }
     }
   }
