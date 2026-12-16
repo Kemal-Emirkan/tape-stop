@@ -1,9 +1,5 @@
-import {
-  loadMediaFile,
-  MediaLoadError,
-  releaseCurrentMedia,
-  type LoadedMedia,
-} from '../audio/loadMediaFile';
+import { LevelPrepareError, prepareSong, type PreparedSong } from '../audio/level/prepareSong';
+import { loadMediaFile, MediaLoadError, releaseCurrentMedia } from '../audio/loadMediaFile';
 import {
   DURATION_SECONDS_DIGITS,
   MAX_FILE_SIZE_MB,
@@ -17,6 +13,7 @@ const LABEL_ID = 'media-label';
 const INPUT_ID = 'media-input';
 const HINT_ID = 'media-hint';
 const STATUS_ID = 'media-status';
+const SPINNER_ID = 'media-spinner';
 const ERROR_ID = 'media-error';
 
 /**
@@ -60,19 +57,21 @@ function getErrorMessage(error: MediaLoadError): string {
 export class MediaPicker {
   private input: HTMLInputElement;
   private status: HTMLElement;
+  private spinner: HTMLElement;
   private error: HTMLElement;
 
   /**
    * Looks up the picker elements, fills in their texts and starts listening for a file choice.
    *
-   * @param onChange - Called with the decoded media after a successful load, or with null
-   *   after a failed one, so the caller never keeps media that is no longer shown.
+   * @param onChange - Called with the analyzed song after a successful load, or with null
+   *   after a failed one, so the caller never keeps a song that is no longer shown.
    */
-  constructor(private onChange: (media: LoadedMedia | null) => void) {
+  constructor(private onChange: (song: PreparedSong | null) => void) {
     const label = document.getElementById(LABEL_ID);
     const input = document.getElementById(INPUT_ID);
     const hint = document.getElementById(HINT_ID);
     const status = document.getElementById(STATUS_ID);
+    const spinner = document.getElementById(SPINNER_ID);
     const error = document.getElementById(ERROR_ID);
 
     if (
@@ -80,6 +79,7 @@ export class MediaPicker {
       !(input instanceof HTMLInputElement) ||
       hint === null ||
       status === null ||
+      spinner === null ||
       error === null
     ) {
       throw new Error('Media picker elements not found');
@@ -87,6 +87,7 @@ export class MediaPicker {
 
     this.input = input;
     this.status = status;
+    this.spinner = spinner;
     this.error = error;
 
     label.textContent = STRINGS.mediaPickerLabel;
@@ -96,8 +97,9 @@ export class MediaPicker {
   }
 
   /**
-   * Loads the chosen file and shows either its name and duration or the reason it failed,
-   * never both. The old status and error are cleared as soon as a new choice starts.
+   * Loads and analyzes the chosen file and shows either its name and duration or the
+   * reason it failed, never both. The old status and error are cleared as soon as a new
+   * choice starts; the input stays disabled until the level is ready.
    */
   private async handleChange(): Promise<void> {
     const file = this.input.files?.[0];
@@ -105,23 +107,31 @@ export class MediaPicker {
 
     this.error.textContent = '';
     this.status.textContent = STRINGS.mediaLoading;
+    this.spinner.hidden = false;
     this.input.disabled = true;
 
     try {
       const media = await loadMediaFile(file);
+      this.status.textContent = STRINGS.mediaAnalyzing;
+      const song = await prepareSong(media);
       this.status.textContent = STRINGS.mediaLoaded
         .replace('{fileName}', media.fileName)
         .replace('{duration}', formatDuration(media.durationSec));
-      this.onChange(media);
+      this.onChange(song);
     } catch (error) {
       // A failed load leaves no media behind, so state and display stay in line.
       this.status.textContent = '';
       releaseCurrentMedia();
       this.onChange(null);
-      // Anything but a MediaLoadError is a bug and must stay visible.
+      if (error instanceof LevelPrepareError) {
+        this.error.textContent = STRINGS.mediaErrorAnalysis;
+        return;
+      }
+      // Anything else that is not a MediaLoadError is a bug and must stay visible.
       if (!(error instanceof MediaLoadError)) throw error;
       this.error.textContent = getErrorMessage(error);
     } finally {
+      this.spinner.hidden = true;
       this.input.disabled = false;
       // Allows choosing the same file again and returns focus to the game keys.
       this.input.value = '';

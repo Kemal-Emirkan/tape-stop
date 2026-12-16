@@ -5,7 +5,7 @@ import {
   MAX_FRAME_TIME_SEC,
   STARTING_LIVES,
 } from './config/constants';
-import type { LoadedMedia } from './audio/loadMediaFile';
+import type { PreparedSong } from './audio/level/prepareSong';
 import { MusicPlayer } from './audio/MusicPlayer';
 import { Game } from './game/Game';
 import { MediaPicker } from './ui/MediaPicker';
@@ -64,28 +64,28 @@ const game = new Game(
   (livesLeft) => pauseMenu.showWin(livesLeft),
 );
 
-// Media chosen in the main menu; read on every start and restart.
-const mediaState: { current: LoadedMedia | null } = { current: null };
+// Song chosen and analyzed in the main menu; read on every start and restart.
+const mediaState: { current: PreparedSong | null } = { current: null };
 
 /**
  * Single entry point for every run: first start, restart and later presets.
  *
- * @param audioBuffer - Decoded audio of the song to play.
+ * @param song - Loaded song with its generated level.
  */
-function startSong(audioBuffer: AudioBuffer): void {
-  // TODO(#?): run the song analysis here before the game starts.
+function startSong(song: PreparedSong): void {
   // TODO(#17): apply the selected preset.
+  // TODO(#10): hand song.level to game.start() once the game spawns from the level map.
   mainMenu.hide();
   pauseMenu.hide();
   game.start();
   getAudioGraph().degradation.reset();
-  musicPlayer.play(audioBuffer);
+  musicPlayer.play(song.media.audioBuffer);
 }
 
 /** Starts the loaded song again from the beginning; does nothing without a song. */
 function restart(): void {
   if (mediaState.current === null) return;
-  startSong(mediaState.current.audioBuffer);
+  startSong(mediaState.current);
 }
 
 /** Ends the run and returns to the main menu; the loaded song stays selected. */
@@ -99,10 +99,10 @@ function backToMainMenu(): void {
 
 const mainMenu = new MainMenu(restart);
 
-// The picker passes null after a failed load, so the state never shows stale media.
-new MediaPicker((media) => {
-  mediaState.current = media;
-  mainMenu.setStartAvailable(media !== null);
+// The picker passes null after a failed load, so the state never shows a stale song.
+new MediaPicker((song) => {
+  mediaState.current = song;
+  mainMenu.setStartAvailable(song !== null);
 });
 
 let lastTimeSec = performance.now() / MS_PER_SEC;

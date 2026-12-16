@@ -59,6 +59,33 @@
       #media-error {
         color: #f38ba8;
       }
+
+      #media-progress {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      #media-spinner {
+        width: 1rem;
+        height: 1rem;
+        flex-shrink: 0;
+        border: 2px solid #585b70;
+        border-top-color: #f38ba8;
+        border-radius: 50%;
+        animation: media-spin 0.8s linear infinite;
+      }
+
+      /* the display rule above would otherwise override the hidden attribute */
+      #media-spinner[hidden] {
+        display: none;
+      }
+
+      @keyframes media-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
     </style>
   </head>
   <body>
@@ -70,7 +97,11 @@
           <label id="media-label" for="media-input"></label>
           <input id="media-input" type="file" />
           <div id="media-hint"></div>
-          <div id="media-status" role="status"></div>
+          <div id="media-progress">
+            <div id="media-spinner" aria-hidden="true" hidden></div>
+            <div id="media-status" role="status"></div>
+          </div>
+
           <div id="media-error" role="alert"></div>
         </div>
         <!-- TODO(#17): preset selection and demo song. -->

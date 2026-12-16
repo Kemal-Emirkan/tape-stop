@@ -16,6 +16,7 @@ export const STRINGS = {
   mediaPickerLabel: 'Song oder Video wählen',
   mediaPickerHint: 'Erlaubte Formate: {formats}',
   mediaLoading: 'Datei wird geladen …',
+  mediaAnalyzing: 'Song wird analysiert …',
   mediaLoaded: 'Geladen: {fileName} ({duration})',
   mediaErrorUnsupportedType: 'Dieser Dateityp wird nicht unterstützt. Erlaubt sind: {formats}.',
   mediaErrorEmpty: 'Die Datei ist leer.',
@@ -24,4 +25,6 @@ export const STRINGS = {
     'Der Ton dieser Datei konnte nicht gelesen werden. Bitte wähle eine andere Datei oder ein anderes Format, zum Beispiel MP3 oder WAV.',
   mediaErrorDecodeVideo:
     'Die Tonspur dieser Videodatei ist nicht lesbar. Bitte wähle eine andere Datei oder ein anderes Format, zum Beispiel WebM oder eine reine Audiodatei (MP3, WAV, OGG).',
+  mediaErrorAnalysis:
+    'Der Song konnte nicht analysiert werden. Bitte versuche es erneut oder wähle eine andere Datei.',
 } as const;
