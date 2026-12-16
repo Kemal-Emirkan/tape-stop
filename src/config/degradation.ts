@@ -1,5 +1,5 @@
 import { BASS_BAND_MAX_HZ, MID_BAND_MAX_HZ } from './analysis';
-import type { ObstacleType } from './testLevel';
+import type { ObstacleType } from '../audio/level/types';
 
 /**
  * Audio effects that can punish a hit. Each one owns its own node in the music chain,

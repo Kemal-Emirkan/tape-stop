@@ -14,7 +14,7 @@ import {
   PLAYER_X_PX,
   SCROLL_SPEED_PX_PER_SEC,
 } from '../config/constants';
-import type { ObstacleType } from '../config/testLevel';
+import type { ObstacleType } from '../audio/level/types';
 import type { Rect } from './collision';
 
 /** Top edge of the floor strip. */

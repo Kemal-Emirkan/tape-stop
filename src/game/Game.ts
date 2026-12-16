@@ -1,6 +1,7 @@
 import { CANVAS_WIDTH_PX, OBSTACLE_WIDTH_PX, SCROLL_SPEED_PX_PER_SEC } from '../config/constants';
 import { KEY_BINDINGS, type PlayerAction } from '../config/keyBindings';
-import { TEST_LEVEL, TEST_LEVEL_DURATION_SEC, type ObstacleType } from '../config/testLevel';
+import type { ObstacleType } from '../audio/level/types';
+import { TEST_LEVEL, TEST_LEVEL_DURATION_SEC } from '../config/testLevel';
 import { Hud } from '../ui/Hud';
 import { rectsOverlap } from './collision';
 import { Corridor } from './Corridor';

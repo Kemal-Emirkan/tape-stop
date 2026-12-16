@@ -1,11 +1,4 @@
-/** Kind of obstacle; decides which action the player needs. */
-export type ObstacleType = 'floor' | 'ceiling' | 'middle';
-
-/** A single hand-placed obstacle: what arrives and when. */
-export interface ObstacleSpawn {
-  type: ObstacleType;
-  timeSec: number;
-}
+import type { ObstacleSpawn } from "../audio/level/types";
 
 /** Hand-placed obstacles for testing until levels are generated from audio. */
 export const TEST_LEVEL: readonly ObstacleSpawn[] = [

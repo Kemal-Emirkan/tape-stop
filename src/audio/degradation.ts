@@ -13,7 +13,7 @@ import {
   TAPE_STOP_SEC,
   type DegradationKind,
 } from '../config/degradation';
-import type { ObstacleType } from '../config/testLevel';
+import type { ObstacleType } from './level/types';
 
 /** Gain that neither amplifies nor attenuates. */
 const UNITY_GAIN = 1;
