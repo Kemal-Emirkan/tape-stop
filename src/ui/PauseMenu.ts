@@ -1,3 +1,4 @@
+import { STARTING_LIVES } from '../config/constants';
 import { STRINGS } from '../config/strings';
 
 const MENU_ID = 'pause-menu';
@@ -78,6 +79,23 @@ export class PauseMenu {
     // Rounded down, so 100% only shows when the song was really finished.
     const percent = Math.floor(progressRatio * PERCENT_PER_RATIO);
     this.progress.textContent = STRINGS.gameOverProgress.replace('{percent}', String(percent));
+    this.progress.hidden = false;
+    this.resumeButton.hidden = true;
+    this.menu.hidden = false;
+  }
+
+  /**
+   * Shows the menu as win screen after the song was survived; there is nothing to resume.
+   *
+   * @param livesLeft - Lives the player still had at the end of the song.
+   */
+  showWin(livesLeft: number): void {
+    this.title.textContent = STRINGS.winTitle;
+    // A won run always covers the whole song.
+    this.progress.textContent = STRINGS.winResult
+      .replace('{percent}', String(PERCENT_PER_RATIO))
+      .replace('{lives}', String(livesLeft))
+      .replace('{maxLives}', String(STARTING_LIVES));
     this.progress.hidden = false;
     this.resumeButton.hidden = true;
     this.menu.hidden = false;

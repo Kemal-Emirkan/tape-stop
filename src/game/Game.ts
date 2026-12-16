@@ -38,6 +38,9 @@ export class Game {
   /** Set once the dead cube has left the canvas; the run stands still from then on. */
   private isGameOver = false;
 
+  /** Set once the song has been survived to its end; the run stands still from then on. */
+  private isWon = false;
+
   /**
    * Creates all game objects and starts listening for keyboard input.
    *
@@ -48,6 +51,8 @@ export class Game {
    * @param onDeath - Called once when the player loses their last life.
    * @param onGameOver - Called once when the death animation has finished.
    * @param getSongTimeSec - Returns the current song position; obstacles follow it.
+   * @param isSongFinished - Returns true once the song has played to its end.
+   * @param onWin - Called once when the song ends with the player still alive.
    */
   constructor(
     private context: CanvasRenderingContext2D,
@@ -57,6 +62,8 @@ export class Game {
     private onDeath: () => void,
     private onGameOver: () => void,
     private getSongTimeSec: () => number,
+    private isSongFinished: () => boolean,
+    private onWin: (livesLeft: number) => void,
   ) {
     this.corridor = new Corridor(context);
     this.player = new Player(context);
@@ -93,6 +100,7 @@ export class Game {
     this.songTimeSec = 0;
     this.nextLoopStartSec = 0;
     this.isGameOver = false;
+    this.isWon = false;
     this.spawnTestLoop();
   }
 
@@ -129,8 +137,15 @@ export class Game {
    * @param deltaSec - Duration of the step in seconds.
    */
   update(deltaSec: number): void {
-    if (!this.isRunning || this.isPaused || this.isGameOver) return;
+    if (!this.isRunning || this.isPaused || this.isGameOver || this.isWon) return;
     this.songTimeSec = this.getSongTimeSec();
+
+    // A dead player never wins; the game over follows once the cube has fallen out.
+    if (!this.player.isDead && this.isSongFinished()) {
+      this.isWon = true;
+      this.onWin(this.player.lives);
+      return;
+    }
 
     if (this.songTimeSec + SPAWN_LOOKAHEAD_SEC >= this.nextLoopStartSec) this.spawnTestLoop();
     // Drop obstacles that have left the canvas on the left.
@@ -199,8 +214,8 @@ export class Game {
       if (!action) return;
       if (!this.isRunning) return;
 
-      // After death only restart works; the game-over screen offers the rest.
-      if (this.player.isDead && action !== 'restart') return;
+      // After death or win only restart works; the end screen offers the rest.
+      if ((this.player.isDead || this.isWon) && action !== 'restart') return;
       if (this.isPaused && action !== 'pause' && action !== 'restart') return;
 
       switch (action) {

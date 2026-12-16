@@ -60,6 +60,8 @@ const game = new Game(
   },
   () => pauseMenu.showGameOver(progressAtDeathRatio),
   () => musicPlayer.getSongTimeSec(),
+  () => musicPlayer.state === 'ended',
+  (livesLeft) => pauseMenu.showWin(livesLeft),
 );
 
 // Media chosen in the main menu; read on every start and restart.
