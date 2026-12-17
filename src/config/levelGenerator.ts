@@ -24,11 +24,12 @@ export const QUIET_INTENSITY_THRESHOLD = 0.3;
 /** In quiet passages only every n-th beat becomes an obstacle. */
 export const QUIET_BEAT_STRIDE = 2;
 
-/** An onset this close to a grid beat confirms the beat. */
-export const BEAT_ONSET_TOLERANCE_SEC = 0.05;
-
-/** Number of offsets tried when aligning the beat grid to the onsets. */
-export const BEAT_PHASE_CANDIDATES = 32;
+/**
+ * Half-width of the window, as a share of the beat period, in which the beat tracker
+ * looks for an onset around the expected beat. Must stay below 0.5 so one onset
+ * can never match two beats.
+ */
+export const BEAT_SEARCH_RADIUS_RATIO = 0.2;
 
 /** Obstacle per dominant band: bass -> jump, mids -> attack, highs -> slide. */
 export const OBSTACLE_TYPE_BY_BAND: Readonly<Record<keyof BandEnergy, ObstacleType>> = {

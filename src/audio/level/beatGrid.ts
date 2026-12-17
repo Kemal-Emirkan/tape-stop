@@ -1,79 +1,66 @@
 import { SECONDS_PER_MINUTE } from '../../config/analysis';
-import {
-  BEAT_ONSET_TOLERANCE_SEC,
-  BEAT_PHASE_CANDIDATES,
-  MIN_OBSTACLE_GAP_SEC,
-} from '../../config/levelGenerator';
+import { BEAT_SEARCH_RADIUS_RATIO } from '../../config/levelGenerator';
 import type { AnalysisResult } from '../analysis/types';
 
 /**
- * Distance from a time to the nearest point of a regular grid.
- *
- * @param timeSec - Time to check.
- * @param phaseSec - Time of one grid point.
- * @param spacingSec - Distance between two grid points.
- * @returns Distance in seconds, at most half the spacing.
- */
-function distanceToGridSec(timeSec: number, phaseSec: number, spacingSec: number): number {
-  const offsetSec = (((timeSec - phaseSec) % spacingSec) + spacingSec) % spacingSec;
-  return Math.min(offsetSec, spacingSec - offsetSec);
-}
-
-/**
- * Finds the grid offset that puts the most onsets on a grid point.
+ * Finds the onset closest to a time within a search radius.
  *
  * @param onsetTimesSec - Onset times, ascending.
- * @param spacingSec - Distance between two grid points.
- * @returns Offset of the grid in seconds, between 0 and spacingSec.
+ * @param fromIndex - First onset that can lie inside the window.
+ * @param targetSec - Expected beat time.
+ * @param radiusSec - Half-width of the search window.
+ * @returns The closest onset time, or null if no onset lies inside the window.
  */
-function findBestPhaseSec(onsetTimesSec: readonly number[], spacingSec: number): number {
-  let bestPhaseSec = 0;
-  let bestScore = -1;
-  for (let candidate = 0; candidate < BEAT_PHASE_CANDIDATES; candidate++) {
-    const phaseSec = (candidate / BEAT_PHASE_CANDIDATES) * spacingSec;
-    let score = 0;
-    for (const onsetSec of onsetTimesSec) {
-      if (distanceToGridSec(onsetSec, phaseSec, spacingSec) <= BEAT_ONSET_TOLERANCE_SEC) score++;
-    }
-    if (score > bestScore) {
-      bestScore = score;
-      bestPhaseSec = phaseSec;
+function findClosestOnsetSec(
+  onsetTimesSec: readonly number[],
+  fromIndex: number,
+  targetSec: number,
+  radiusSec: number,
+): number | null {
+  let closestSec: number | null = null;
+  for (let i = fromIndex; i < onsetTimesSec.length; i++) {
+    const onsetSec = onsetTimesSec[i] ?? Infinity;
+    if (onsetSec > targetSec + radiusSec) break;
+    if (closestSec === null || Math.abs(onsetSec - targetSec) < Math.abs(closestSec - targetSec)) {
+      closestSec = onsetSec;
     }
   }
-  return bestPhaseSec;
+  return closestSec;
 }
 
 /**
- * Picks the times that may become obstacles. With a tempo, a beat grid is laid over
- * the song and aligned to the onsets; a grid beat only counts if an onset confirms it,
- * so breaks stay empty. Fast tempos use every n-th beat, so the grid never undercuts
- * MIN_OBSTACLE_GAP_SEC. Without a tempo, the onsets are used directly.
+ * Picks the times that may become obstacles. With a tempo, a simple beat tracker walks
+ * through the song one beat period at a time and snaps each expected beat to the closest
+ * onset nearby; the next beat is expected one period after that onset, so the grid
+ * follows small tempo drifts. Expected beats without an onset stay empty, so breaks
+ * stay empty too. Without a tempo, the onsets are used directly.
  *
  * @param analysis - Result of the song analysis.
  * @returns Candidate times in seconds, ascending.
  */
 export function selectBeatTimes(analysis: AnalysisResult): number[] {
   const { tempoBpm, onsetTimesSec, durationSec } = analysis;
-  if (tempoBpm === null || onsetTimesSec.length === 0) return [...onsetTimesSec];
+  const firstOnsetSec = onsetTimesSec[0];
+  if (tempoBpm === null || firstOnsetSec === undefined) return [...onsetTimesSec];
 
   const beatPeriodSec = SECONDS_PER_MINUTE / tempoBpm;
-  const beatsPerStep = Math.ceil(MIN_OBSTACLE_GAP_SEC / beatPeriodSec);
-  const spacingSec = beatPeriodSec * beatsPerStep;
-  const phaseSec = findBestPhaseSec(onsetTimesSec, spacingSec);
-
+  const searchRadiusSec = beatPeriodSec * BEAT_SEARCH_RADIUS_RATIO;
   const beatTimesSec: number[] = [];
   let onsetIndex = 0;
-  // Index-based, so the grid does not drift from summed floating point errors.
-  for (let step = 0; phaseSec + step * spacingSec < durationSec; step++) {
-    const gridSec = phaseSec + step * spacingSec;
-    while ((onsetTimesSec[onsetIndex] ?? Infinity) < gridSec - BEAT_ONSET_TOLERANCE_SEC) {
-      onsetIndex++;
+  let expectedSec = firstOnsetSec;
+
+  while (expectedSec < durationSec) {
+    // Onsets before the window can never match this or any later beat.
+    while ((onsetTimesSec[onsetIndex] ?? Infinity) < expectedSec - searchRadiusSec) onsetIndex++;
+
+    const matchSec = findClosestOnsetSec(onsetTimesSec, onsetIndex, expectedSec, searchRadiusSec);
+    if (matchSec === null) {
+      expectedSec += beatPeriodSec;
+      continue;
     }
-    const onsetSec = onsetTimesSec[onsetIndex];
-    // The grid time is kept, not the onset time, so obstacles sit exactly on the beat.
-    if (onsetSec !== undefined && onsetSec <= gridSec + BEAT_ONSET_TOLERANCE_SEC) {
-      beatTimesSec.push(gridSec);
-    }
+    // The heard onset becomes the beat, so obstacles sit on what the player hears.
+    beatTimesSec.push(matchSec);
+    expectedSec = matchSec + beatPeriodSec;
   }
   return beatTimesSec;
 }
