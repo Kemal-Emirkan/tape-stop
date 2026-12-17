@@ -320,7 +320,7 @@ export class DebugTuning {
 
   /**
    * Hands new physics to the game; the level follows, because the minimum gap
-   * between obstacles depends on the jump duration.
+   * between obstacles depends on the action durations.
    *
    * @param physics - New physics.
    */

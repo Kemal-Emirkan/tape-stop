@@ -3,7 +3,7 @@ import {
   OBSTACLE_TYPE_BY_BAND,
   type LevelGeneratorSettings,
 } from '../../config/levelGenerator';
-import { DEFAULT_PHYSICS, getJumpDurationSec, type PhysicsSettings } from '../../game/physics';
+import { DEFAULT_PHYSICS, getActionBusySec, type PhysicsSettings } from '../../game/physics';
 import { timeToFrameIndex } from '../analysis/frameTiming';
 import type { AnalysisResult, BandEnergy } from '../analysis/types';
 import { selectBeatTimes } from './beatGrid';
@@ -48,7 +48,7 @@ function pickType(
  *
  * @param analysis - Result of the song analysis.
  * @param settings - Generator rules; the debug view passes tuned ones.
- * @param physics - Player physics; the jump duration sets the minimum gap.
+ * @param physics - Player physics; the duration of each action sets the gap after it.
  * @returns Obstacles ascending by time, plus one decision per beat.
  */
 export function generateLevel(
@@ -57,8 +57,8 @@ export function generateLevel(
   physics: Readonly<PhysicsSettings> = DEFAULT_PHYSICS,
 ): GeneratedLevel {
   const { timing, intensity, bandEnergy } = analysis;
-  // One full jump plus a reaction margin, so every obstacle can be cleared after landing.
-  const minObstacleGapSec = getJumpDurationSec(physics) + settings.reactionMarginSec;
+  // The gap after an obstacle depends on how long its action keeps the player busy.
+  const actionBusySec = getActionBusySec(physics);
   const level: ObstacleSpawn[] = [];
   const decisions: BeatDecision[] = [];
   let lastTimeSec = -Infinity;
@@ -83,12 +83,14 @@ export function generateLevel(
       quietBeatCount = 0;
     }
 
-    if (timeSec - lastTimeSec < minObstacleGapSec) {
+    const previousType = level.at(-1)?.type ?? null;
+    const minGapSec =
+      previousType === null ? 0 : actionBusySec[previousType] + settings.reactionMarginSec;
+    if (timeSec - lastTimeSec < minGapSec) {
       decisions.push({ timeSec, outcome: 'gap' });
       continue;
     }
 
-    const previousType = level.at(-1)?.type ?? null;
     const excludedType = sameTypeCount >= settings.maxSameTypeInRow ? previousType : null;
     const preferredType = pickType(bandEnergy, frame, null);
     const type =

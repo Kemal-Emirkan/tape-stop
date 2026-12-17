@@ -5,9 +5,9 @@ import type { BandEnergy } from '../audio/analysis/types';
 export const LEVEL_INTRO_SEC = 3;
 
 /**
- * Extra time on top of a full jump before the next obstacle may arrive. The shortest
- * gap between two obstacles is one full jump (up and down, 2 * v / g) plus this margin,
- * so every obstacle can be cleared after landing.
+ * Extra time before the next obstacle may arrive. The shortest gap after an obstacle is
+ * the time its action keeps the player busy (full jump, whole slide or attack, see
+ * getActionBusySec) plus this margin, so the next action is always reachable.
  */
 export const OBSTACLE_REACTION_MARGIN_SEC = 0.1;
 

@@ -54,11 +54,21 @@ export function getActionLeadSec(physics: PhysicsSettings): Record<ObstacleType,
 }
 
 /**
- * Time a full jump takes, up and down (2 * v / g).
+ * Time an action keeps the player busy after its key press, so the next action is
+ * reachable and does not spoil the current one.
+ * - floor: the full jump, up and down (2 * v / g); in the air neither a jump nor a
+ *   slide is possible. An attack would be, but whether it reaches its target from
+ *   the air is not checked, so the attack waits for the landing too.
+ * - ceiling: the whole slide, because a jump would cut the slide short.
+ * - middle: the attack.
  *
  * @param physics - Player physics.
- * @returns Jump duration in seconds.
+ * @returns Busy time in seconds per obstacle type.
  */
-export function getJumpDurationSec(physics: PhysicsSettings): number {
-  return (2 * physics.jumpVelocityPxPerSec) / physics.gravityPxPerSec2;
+export function getActionBusySec(physics: PhysicsSettings): Record<ObstacleType, number> {
+  return {
+    floor: (2 * physics.jumpVelocityPxPerSec) / physics.gravityPxPerSec2,
+    ceiling: physics.slideDurationSec,
+    middle: physics.attackDurationSec,
+  };
 }

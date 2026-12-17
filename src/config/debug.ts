@@ -238,7 +238,7 @@ export const ANALYSIS_SLIDERS: Readonly<Record<keyof AnalysisSettings, TuningSli
   intensitySmoothingRadiusSec: { min: 0.1, max: 3, step: 0.1 },
 };
 
-/** Sliders of the player physics; applied live, the level follows the new jump duration. */
+/** Sliders of the player physics; applied live, the level follows the new action durations. */
 export const PHYSICS_SLIDERS: Readonly<Record<keyof PhysicsSettings, TuningSliderSpec>> = {
   gravityPxPerSec2: { min: 800, max: 5000, step: 50 },
   jumpVelocityPxPerSec: { min: 400, max: 1400, step: 10 },
