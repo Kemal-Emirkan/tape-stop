@@ -60,3 +60,37 @@ export const INTENSITY_SMOOTHING_RADIUS_SEC = 1;
 
 /** Seconds per minute, used to convert between beat periods and BPM. */
 export const SECONDS_PER_MINUTE = 60;
+
+/**
+ * Analysis values the debug view can tune; see the constants above. Frame size, hop size
+ * and band edges stay fixed: the FFT needs a power of two, and the punishment filters
+ * use the same band edges.
+ */
+export interface AnalysisSettings {
+  onsetThresholdRadiusSec: number;
+  onsetThresholdFactor: number;
+  onsetThresholdOffset: number;
+  onsetPeakRadiusSec: number;
+  onsetMinGapSec: number;
+  minTempoBpm: number;
+  maxTempoBpm: number;
+  tempoPriorCenterBpm: number;
+  tempoPriorWidthOctaves: number;
+  tempoSmoothingRadiusSec: number;
+  intensitySmoothingRadiusSec: number;
+}
+
+/** Analysis values as configured; used whenever the debug view changes nothing. */
+export const DEFAULT_ANALYSIS_SETTINGS: Readonly<AnalysisSettings> = {
+  onsetThresholdRadiusSec: ONSET_THRESHOLD_RADIUS_SEC,
+  onsetThresholdFactor: ONSET_THRESHOLD_FACTOR,
+  onsetThresholdOffset: ONSET_THRESHOLD_OFFSET,
+  onsetPeakRadiusSec: ONSET_PEAK_RADIUS_SEC,
+  onsetMinGapSec: ONSET_MIN_GAP_SEC,
+  minTempoBpm: MIN_TEMPO_BPM,
+  maxTempoBpm: MAX_TEMPO_BPM,
+  tempoPriorCenterBpm: TEMPO_PRIOR_CENTER_BPM,
+  tempoPriorWidthOctaves: TEMPO_PRIOR_WIDTH_OCTAVES,
+  tempoSmoothingRadiusSec: TEMPO_SMOOTHING_RADIUS_SEC,
+  intensitySmoothingRadiusSec: INTENSITY_SMOOTHING_RADIUS_SEC,
+};

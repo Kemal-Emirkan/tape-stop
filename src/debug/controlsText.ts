@@ -23,6 +23,7 @@ const PLAYER_ACTION_LABEL: Readonly<Record<PlayerAction, string>> = {
 const DEBUG_ACTION_LABEL: Readonly<Record<DebugAction, string>> = {
   pause: STRINGS.debugActionDebugPause,
   immortal: STRINGS.debugActionImmortal,
+  tuning: STRINGS.debugActionTuning,
 };
 
 /**

@@ -1,23 +1,20 @@
 import {
   ATTACK_COLOR,
-  ATTACK_DURATION_SEC,
   ATTACK_HEIGHT_PX,
   ATTACK_RANGE_PX,
   CANVAS_HEIGHT_PX,
   DEATH_HOP_VELOCITY_PX_PER_SEC,
   DEATH_PAUSE_SEC,
   FLOOR_HEIGHT_PX,
-  GRAVITY_PX_PER_SEC2,
   JUMP_HEIGHT_PX,
-  JUMP_VELOCITY_PX_PER_SEC,
   PLAYER_COLOR,
   PLAYER_SIZE_PX,
   PLAYER_X_PX,
-  SLIDE_DURATION_SEC,
   SLIDE_HEIGHT_PX,
   STARTING_LIVES,
 } from '../config/constants';
 import type { Rect } from './collision';
+import { DEFAULT_PHYSICS, type PhysicsSettings } from './physics';
 
 /** Top edge of the player while standing on the floor. */
 const PLAYER_GROUND_Y_PX = CANVAS_HEIGHT_PX - FLOOR_HEIGHT_PX - PLAYER_SIZE_PX;
@@ -48,12 +45,23 @@ export class Player {
   /**
    * @param context - 2D context of the game.
    * @param lives - Lives to start with; a debug seek carries them over.
+   * @param physics - Jump, slide and attack values; the debug view can change them later.
    */
   constructor(
     private context: CanvasRenderingContext2D,
     lives: number = STARTING_LIVES,
+    private physics: Readonly<PhysicsSettings> = DEFAULT_PHYSICS,
   ) {
     this.livesLeft = lives;
+  }
+
+  /**
+   * Replaces the physics; takes effect from the next step, a running jump continues with it.
+   *
+   * @param physics - New jump, slide and attack values.
+   */
+  setPhysics(physics: Readonly<PhysicsSettings>): void {
+    this.physics = physics;
   }
 
   /** Remaining lives of the current run. */
@@ -92,7 +100,7 @@ export class Player {
   jump(): void {
     if (!this.isOnGround) return;
     this.slideTimeLeftSec = 0;
-    this.velocityYPxPerSec = -JUMP_VELOCITY_PX_PER_SEC;
+    this.velocityYPxPerSec = -this.physics.jumpVelocityPxPerSec;
   }
 
   /** Whether the cube is currently flattened. */
@@ -103,7 +111,7 @@ export class Player {
   /** Starts a slide; only possible on the floor. */
   slide(): void {
     if (!this.isOnGround) return;
-    this.slideTimeLeftSec = SLIDE_DURATION_SEC;
+    this.slideTimeLeftSec = this.physics.slideDurationSec;
   }
 
   /** Whether the attack is currently active. */
@@ -113,7 +121,7 @@ export class Player {
 
   /** Starts an attack; works on the floor and in the air. */
   attack(): void {
-    this.attackTimeLeftSec = ATTACK_DURATION_SEC;
+    this.attackTimeLeftSec = this.physics.attackDurationSec;
   }
 
   /**
@@ -131,7 +139,7 @@ export class Player {
 
     if (this.isOnGround && this.velocityYPxPerSec >= 0) return;
 
-    this.velocityYPxPerSec += GRAVITY_PX_PER_SEC2 * deltaSec;
+    this.velocityYPxPerSec += this.physics.gravityPxPerSec2 * deltaSec;
     this.yPx += this.velocityYPxPerSec * deltaSec;
 
     // Snap to the floor so the cube never sinks into it after landing.
@@ -151,7 +159,7 @@ export class Player {
       this.deathPauseLeftSec = Math.max(0, this.deathPauseLeftSec - deltaSec);
       return;
     }
-    this.velocityYPxPerSec += GRAVITY_PX_PER_SEC2 * deltaSec;
+    this.velocityYPxPerSec += this.physics.gravityPxPerSec2 * deltaSec;
     this.yPx += this.velocityYPxPerSec * deltaSec;
   }
 

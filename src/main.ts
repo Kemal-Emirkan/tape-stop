@@ -15,6 +15,7 @@ import { getAudioGraph } from './audio/audioGraph';
 import { isDebugEnabled, mountDebugTimeline } from './debug/DebugTimeline';
 import { DebugOverlay } from './debug/DebugOverlay';
 import { DebugNavigation } from './debug/DebugNavigation';
+import { DebugTuning } from './debug/DebugTuning';
 
 /** Converts requestAnimationFrame timestamps (ms) to seconds. */
 const MS_PER_SEC = 1000;
@@ -89,6 +90,16 @@ const debugNavigation =
 // Song chosen and analyzed in the main menu; read on every start and restart.
 const mediaState: { current: PreparedSong | null } = { current: null };
 
+// Tuned settings produce a new level; it replaces the stored song, so a restart keeps it.
+const debugTuning = isDebugEnabled()
+  ? new DebugTuning(game, (song, quietThreshold) => {
+      mediaState.current = song;
+      debugTimeline?.setSong(song, quietThreshold);
+      debugOverlay?.setSong(song, quietThreshold);
+      game.setLevel(song.level);
+    })
+  : null;
+
 /**
  * Single entry point for every run: first start, restart and later presets.
  *
@@ -125,8 +136,11 @@ const mainMenu = new MainMenu(restart);
 // The picker passes null after a failed load, so the state never shows a stale song.
 new MediaPicker((song) => {
   mediaState.current = song;
+  debugTimeline?.clearHits();
   debugTimeline?.setSong(song);
   debugOverlay?.setSong(song);
+  // Rebuilds the level with tuned settings, if any, and publishes it again.
+  debugTuning?.setSong(song);
   mainMenu.setStartAvailable(song !== null);
 });
 
@@ -138,6 +152,7 @@ function frame(nowMs: number): void {
   accumulatorSec += Math.min(nowSec - lastTimeSec, MAX_FRAME_TIME_SEC);
   lastTimeSec = nowSec;
   debugNavigation?.update();
+  debugTuning?.update();
 
   // Run as many fixed steps as real time has passed, so the simulation
   // behaves the same on 60 Hz and 144 Hz displays.

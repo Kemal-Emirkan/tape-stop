@@ -1,11 +1,9 @@
 import {
-  LEVEL_INTRO_SEC,
-  MAX_SAME_TYPE_IN_ROW,
-  MIN_OBSTACLE_GAP_SEC,
+  DEFAULT_LEVEL_GENERATOR_SETTINGS,
   OBSTACLE_TYPE_BY_BAND,
-  QUIET_BEAT_STRIDE,
-  QUIET_INTENSITY_THRESHOLD,
+  type LevelGeneratorSettings,
 } from '../../config/levelGenerator';
+import { DEFAULT_PHYSICS, getJumpDurationSec, type PhysicsSettings } from '../../game/physics';
 import { timeToFrameIndex } from '../analysis/frameTiming';
 import type { AnalysisResult, BandEnergy } from '../analysis/types';
 import { selectBeatTimes } from './beatGrid';
@@ -49,27 +47,35 @@ function pickType(
  * Every beat is recorded with the rule that decided it, for the debug view.
  *
  * @param analysis - Result of the song analysis.
+ * @param settings - Generator rules; the debug view passes tuned ones.
+ * @param physics - Player physics; the jump duration sets the minimum gap.
  * @returns Obstacles ascending by time, plus one decision per beat.
  */
-export function generateLevel(analysis: AnalysisResult): GeneratedLevel {
+export function generateLevel(
+  analysis: AnalysisResult,
+  settings: Readonly<LevelGeneratorSettings> = DEFAULT_LEVEL_GENERATOR_SETTINGS,
+  physics: Readonly<PhysicsSettings> = DEFAULT_PHYSICS,
+): GeneratedLevel {
   const { timing, intensity, bandEnergy } = analysis;
+  // One full jump plus a reaction margin, so every obstacle can be cleared after landing.
+  const minObstacleGapSec = getJumpDurationSec(physics) + settings.reactionMarginSec;
   const level: ObstacleSpawn[] = [];
   const decisions: BeatDecision[] = [];
   let lastTimeSec = -Infinity;
   let quietBeatCount = 0;
   let sameTypeCount = 0;
 
-  for (const timeSec of selectBeatTimes(analysis)) {
-    if (timeSec < LEVEL_INTRO_SEC) {
+  for (const timeSec of selectBeatTimes(analysis, settings.beatSearchRadiusRatio)) {
+    if (timeSec < settings.introSec) {
       decisions.push({ timeSec, outcome: 'intro' });
       continue;
     }
 
     const frame = timeToFrameIndex(timeSec, timing, intensity.length);
-    if ((intensity[frame] ?? 0) < QUIET_INTENSITY_THRESHOLD) {
+    if ((intensity[frame] ?? 0) < settings.quietIntensityThreshold) {
       quietBeatCount++;
-      // Keeps the first of every QUIET_BEAT_STRIDE quiet beats, so quiet passages thin out evenly.
-      if ((quietBeatCount - 1) % QUIET_BEAT_STRIDE !== 0) {
+      // Keeps the first of every quietBeatStride quiet beats, so quiet passages thin out evenly.
+      if ((quietBeatCount - 1) % settings.quietBeatStride !== 0) {
         decisions.push({ timeSec, outcome: 'quiet' });
         continue;
       }
@@ -77,13 +83,13 @@ export function generateLevel(analysis: AnalysisResult): GeneratedLevel {
       quietBeatCount = 0;
     }
 
-    if (timeSec - lastTimeSec < MIN_OBSTACLE_GAP_SEC) {
+    if (timeSec - lastTimeSec < minObstacleGapSec) {
       decisions.push({ timeSec, outcome: 'gap' });
       continue;
     }
 
     const previousType = level.at(-1)?.type ?? null;
-    const excludedType = sameTypeCount >= MAX_SAME_TYPE_IN_ROW ? previousType : null;
+    const excludedType = sameTypeCount >= settings.maxSameTypeInRow ? previousType : null;
     const preferredType = pickType(bandEnergy, frame, null);
     const type =
       preferredType === excludedType ? pickType(bandEnergy, frame, excludedType) : preferredType;

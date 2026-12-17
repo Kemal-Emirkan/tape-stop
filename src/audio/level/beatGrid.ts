@@ -1,5 +1,8 @@
 import { SECONDS_PER_MINUTE } from '../../config/analysis';
 import { BEAT_SEARCH_RADIUS_RATIO } from '../../config/levelGenerator';
+
+/** Upper limit of the search radius ratio: from 0.5 on, one onset could match two beats. */
+const MAX_SEARCH_RADIUS_RATIO = 0.49;
 import type { AnalysisResult } from '../analysis/types';
 
 /**
@@ -36,15 +39,20 @@ function findClosestOnsetSec(
  * stay empty too. Without a tempo, the onsets are used directly.
  *
  * @param analysis - Result of the song analysis.
+ * @param searchRadiusRatio - Half-width of the search window as a share of the beat period;
+ *   capped below 0.5.
  * @returns Candidate times in seconds, ascending.
  */
-export function selectBeatTimes(analysis: AnalysisResult): number[] {
+export function selectBeatTimes(
+  analysis: AnalysisResult,
+  searchRadiusRatio: number = BEAT_SEARCH_RADIUS_RATIO,
+): number[] {
   const { tempoBpm, onsetTimesSec, durationSec } = analysis;
   const firstOnsetSec = onsetTimesSec[0];
   if (tempoBpm === null || firstOnsetSec === undefined) return [...onsetTimesSec];
 
   const beatPeriodSec = SECONDS_PER_MINUTE / tempoBpm;
-  const searchRadiusSec = beatPeriodSec * BEAT_SEARCH_RADIUS_RATIO;
+  const searchRadiusSec = beatPeriodSec * Math.min(searchRadiusRatio, MAX_SEARCH_RADIUS_RATIO);
   const beatTimesSec: number[] = [];
   let onsetIndex = 0;
   let expectedSec = firstOnsetSec;

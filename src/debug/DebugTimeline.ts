@@ -139,16 +139,17 @@ export class DebugTimeline {
   }
 
   /**
-   * Draws the static part of the timeline for a song.
+   * Draws the static part of the timeline for a song. Hit markers stay; a new song
+   * clears them with clearHits.
    *
    * @param song - Loaded song, or null to show an empty timeline.
+   * @param quietThreshold - Intensity below which beats count as quiet; tunable in debug.
    */
-  setSong(song: PreparedSong | null): void {
+  setSong(song: PreparedSong | null, quietThreshold = QUIET_INTENSITY_THRESHOLD): void {
     const ctx = this.background;
     ctx.fillStyle = TIMELINE_BACKGROUND_COLOR;
     ctx.fillRect(0, 0, CANVAS_WIDTH_PX, TIMELINE_HEIGHT_PX);
     this.drawControls();
-    this.hits = [];
     this.durationSec = song?.analysis.durationSec ?? 0;
     if (song === null || this.durationSec === 0) return;
 
@@ -174,12 +175,7 @@ export class DebugTimeline {
     this.drawCurve(analysis.intensity, analysis.timing, TIMELINE_INTENSITY_COLOR);
 
     ctx.fillStyle = TIMELINE_QUIET_THRESHOLD_COLOR;
-    ctx.fillRect(
-      0,
-      valueToY(QUIET_INTENSITY_THRESHOLD),
-      CANVAS_WIDTH_PX,
-      TIMELINE_CURVE_LINE_WIDTH_PX,
-    );
+    ctx.fillRect(0, valueToY(quietThreshold), CANVAS_WIDTH_PX, TIMELINE_CURVE_LINE_WIDTH_PX);
 
     for (const decision of decisions) {
       const xPx = this.timeToX(decision.timeSec);

@@ -1,10 +1,16 @@
-import { CANVAS_WIDTH_PX, OBSTACLE_WIDTH_PX, SCROLL_SPEED_PX_PER_SEC } from '../config/constants';
+import {
+  CANVAS_WIDTH_PX,
+  OBSTACLE_WIDTH_PX,
+  SCROLL_SPEED_PX_PER_SEC,
+  STARTING_LIVES,
+} from '../config/constants';
 import { KEY_BINDINGS, type PlayerAction } from '../config/keyBindings';
 import type { LevelMap, ObstacleType } from '../audio/level/types';
 import { Hud } from '../ui/Hud';
 import { rectsOverlap, type Rect } from './collision';
 import { Corridor } from './Corridor';
 import { Obstacle } from './Obstacle';
+import { DEFAULT_PHYSICS, getActionLeadSec, type PhysicsSettings } from './physics';
 import { Player } from './Player';
 
 /** Reverse lookup of KEY_BINDINGS: key code -> action. */
@@ -75,6 +81,12 @@ export class Game {
    */
   private isImmortal = false;
 
+  /** Player physics; the debug view can change it, otherwise it stays the configured default. */
+  private physics: Readonly<PhysicsSettings> = DEFAULT_PHYSICS;
+
+  /** Action lead per obstacle type for the current physics. */
+  private actionLeadSec = getActionLeadSec(DEFAULT_PHYSICS);
+
   /**
    * Creates all game objects and starts listening for keyboard input.
    *
@@ -137,7 +149,7 @@ export class Game {
   /** Puts every game object back to the start of a run. */
   private resetRun(): void {
     this.corridor = new Corridor(this.context);
-    this.player = new Player(this.context);
+    this.player = new Player(this.context, STARTING_LIVES, this.physics);
     this.obstacles = [];
     this.songTimeSec = 0;
     this.nextSpawnIndex = 0;
@@ -213,8 +225,46 @@ export class Game {
     if (!this.canDebugNavigate()) return;
 
     this.songTimeSec = timeSec;
-    this.player = new Player(this.context, this.player.lives);
+    this.player = new Player(this.context, this.player.lives, this.physics);
     this.corridor.update(this.songTimeSec);
+    this.rebuildObstacles();
+  }
+
+  /**
+   * Debug tuning: replaces the level of the running song, e.g. after the generator settings
+   * changed. The obstacles in view are rebuilt at once; the player keeps going. In the main
+   * menu or after the end of a run only the level is stored.
+   *
+   * @param level - New obstacles of the current song.
+   */
+  setLevel(level: LevelMap): void {
+    this.level = level;
+    if (this.isRunActive) this.rebuildObstacles();
+  }
+
+  /**
+   * Debug tuning: replaces the player physics. A running jump continues with the new values;
+   * the obstacles in view move to the new action lead. Kept across restarts.
+   *
+   * @param physics - New jump, slide and attack values.
+   */
+  setPhysics(physics: Readonly<PhysicsSettings>): void {
+    this.physics = physics;
+    this.actionLeadSec = getActionLeadSec(physics);
+    this.player.setPhysics(physics);
+    if (this.isRunActive) this.rebuildObstacles();
+  }
+
+  /** Whether a run is going on (also paused) and has not ended by death or win. */
+  private get isRunActive(): boolean {
+    return this.isRunning && !this.isGameOver && !this.isWon && !this.player.isDead;
+  }
+
+  /**
+   * Recreates the obstacles around the current song time from the level, so a changed
+   * level or action lead shows at once. Rebuilt obstacles start untouched.
+   */
+  private rebuildObstacles(): void {
     this.obstacles = [];
     // One canvas width back covers every obstacle that can still be on the canvas;
     // dropPassedObstacles removes the rest.
@@ -252,7 +302,9 @@ export class Game {
   private spawnUpcoming(): void {
     let spawn = this.level[this.nextSpawnIndex];
     while (spawn !== undefined && spawn.timeSec <= this.songTimeSec + SPAWN_LOOKAHEAD_SEC) {
-      this.obstacles.push(new Obstacle(spawn.type, spawn.timeSec, this.context));
+      this.obstacles.push(
+        new Obstacle(spawn.type, spawn.timeSec, this.context, this.actionLeadSec[spawn.type]),
+      );
       this.nextSpawnIndex++;
       spawn = this.level[this.nextSpawnIndex];
     }

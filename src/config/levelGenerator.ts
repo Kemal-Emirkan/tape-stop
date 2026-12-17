@@ -1,19 +1,15 @@
 import type { ObstacleType } from '../audio/level/types';
 import type { BandEnergy } from '../audio/analysis/types';
-import { GRAVITY_PX_PER_SEC2, JUMP_VELOCITY_PX_PER_SEC } from './constants';
 
 /** Empty stretch at the start of every song, so the player can settle in. */
 export const LEVEL_INTRO_SEC = 3;
 
-/** Extra time on top of a full jump before the next obstacle may arrive. */
-export const OBSTACLE_REACTION_MARGIN_SEC = 0.1;
-
 /**
- * Shortest time between two obstacles: one full jump (up and down, 2 * v / g)
- * plus a reaction margin, so every obstacle can be cleared after landing.
+ * Extra time on top of a full jump before the next obstacle may arrive. The shortest
+ * gap between two obstacles is one full jump (up and down, 2 * v / g) plus this margin,
+ * so every obstacle can be cleared after landing.
  */
-export const MIN_OBSTACLE_GAP_SEC =
-  (2 * JUMP_VELOCITY_PX_PER_SEC) / GRAVITY_PX_PER_SEC2 + OBSTACLE_REACTION_MARGIN_SEC;
+export const OBSTACLE_REACTION_MARGIN_SEC = 0.1;
 
 /** The same obstacle type may follow itself at most this often; then the next band is used. */
 export const MAX_SAME_TYPE_IN_ROW = 3;
@@ -30,6 +26,26 @@ export const QUIET_BEAT_STRIDE = 2;
  * can never match two beats.
  */
 export const BEAT_SEARCH_RADIUS_RATIO = 0.2;
+
+/** Rules of the level generator that the debug view can tune; see the constants above. */
+export interface LevelGeneratorSettings {
+  introSec: number;
+  reactionMarginSec: number;
+  maxSameTypeInRow: number;
+  quietIntensityThreshold: number;
+  quietBeatStride: number;
+  beatSearchRadiusRatio: number;
+}
+
+/** Generator rules as configured; used whenever the debug view changes nothing. */
+export const DEFAULT_LEVEL_GENERATOR_SETTINGS: Readonly<LevelGeneratorSettings> = {
+  introSec: LEVEL_INTRO_SEC,
+  reactionMarginSec: OBSTACLE_REACTION_MARGIN_SEC,
+  maxSameTypeInRow: MAX_SAME_TYPE_IN_ROW,
+  quietIntensityThreshold: QUIET_INTENSITY_THRESHOLD,
+  quietBeatStride: QUIET_BEAT_STRIDE,
+  beatSearchRadiusRatio: BEAT_SEARCH_RADIUS_RATIO,
+};
 
 /** Obstacle per dominant band: bass -> jump, mids -> attack, highs -> slide. */
 export const OBSTACLE_TYPE_BY_BAND: Readonly<Record<keyof BandEnergy, ObstacleType>> = {

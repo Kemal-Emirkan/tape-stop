@@ -1,5 +1,4 @@
 import {
-  ACTION_LEAD_SEC,
   CANVAS_HEIGHT_PX,
   CEILING_HEIGHT_PX,
   CEILING_OBSTACLE_COLOR,
@@ -52,11 +51,13 @@ export class Obstacle {
    * @param type - Which action the player needs.
    * @param timeSec - Song time at which the player should press the key for this obstacle.
    * @param context - 2D context of game canvas.
+   * @param leadSec - Action lead of this type for the current physics, see getActionLeadSec.
    */
   constructor(
     readonly type: ObstacleType,
     readonly timeSec: number,
     private context: CanvasRenderingContext2D,
+    private readonly leadSec: number,
   ) {}
 
   /**
@@ -70,9 +71,7 @@ export class Obstacle {
     return {
       // Position depends on time, not on accumulated scrolling. It is centered on the player
       // one action lead after timeSec, so a press exactly at timeSec clears it.
-      xPx:
-        PLAYER_X_PX +
-        (this.timeSec + ACTION_LEAD_SEC[this.type] - nowSec) * SCROLL_SPEED_PX_PER_SEC,
+      xPx: PLAYER_X_PX + (this.timeSec + this.leadSec - nowSec) * SCROLL_SPEED_PX_PER_SEC,
       yPx: shape.yPx,
       widthPx: OBSTACLE_WIDTH_PX,
       heightPx: shape.heightPx,

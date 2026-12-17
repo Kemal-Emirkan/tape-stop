@@ -1,3 +1,4 @@
+import { DEFAULT_ANALYSIS_SETTINGS, type AnalysisSettings } from '../../config/analysis';
 import type { AnalysisInput, AnalysisResponse, AnalysisResult } from './types';
 
 /**
@@ -48,9 +49,18 @@ export function analyzeInWorker(input: AnalysisInput): Promise<AnalysisResult> {
  * Analyzes a decoded song in a worker. This is the entry point for the rest of the game.
  *
  * @param buffer - Decoded audio, for example from loadMediaFile.
+ * @param settings - Analysis values; the debug view passes tuned ones.
  * @returns The analysis result.
  * @throws {Error} If the analysis fails.
  */
-export function analyzeAudioBuffer(buffer: AudioBuffer): Promise<AnalysisResult> {
-  return analyzeInWorker({ samples: mixToMono(buffer), sampleRateHz: buffer.sampleRate });
+export function analyzeAudioBuffer(
+  buffer: AudioBuffer,
+  settings: Readonly<AnalysisSettings> = DEFAULT_ANALYSIS_SETTINGS,
+): Promise<AnalysisResult> {
+  return analyzeInWorker({
+    samples: mixToMono(buffer),
+    sampleRateHz: buffer.sampleRate,
+    // A plain copy, so the message never carries a frozen or shared object.
+    settings: { ...settings },
+  });
 }

@@ -143,6 +143,9 @@ export class DebugOverlay {
   /** Song times of obstacles whose type was forced by MAX_SAME_TYPE_IN_ROW. */
   private forcedTimesSec = new Set<number>();
 
+  /** Intensity below which the info row marks the current spot as quiet. */
+  private quietThreshold = QUIET_INTENSITY_THRESHOLD;
+
   /** Smoothed frames per second; 0 until two frames have been drawn. */
   private fps = 0;
 
@@ -156,9 +159,11 @@ export class DebugOverlay {
    * Switches to a new song; the overlay draws nothing song-related without one.
    *
    * @param song - Loaded song, or null.
+   * @param quietThreshold - Intensity below which beats count as quiet; tunable in debug.
    */
-  setSong(song: PreparedSong | null): void {
+  setSong(song: PreparedSong | null, quietThreshold = QUIET_INTENSITY_THRESHOLD): void {
     this.song = song;
+    this.quietThreshold = quietThreshold;
     this.forcedTimesSec = new Set(
       (song?.decisions ?? [])
         .filter((decision) => decision.outcome === 'obstacle' && decision.isTypeForced)
@@ -377,7 +382,7 @@ export class DebugOverlay {
       const intensity = analysis.intensity[frame] ?? 0;
       const intensityText = STRINGS.debugInfoIntensity.replace('{value}', formatNumber(intensity));
       parts.push(
-        intensity < QUIET_INTENSITY_THRESHOLD
+        intensity < this.quietThreshold
           ? `${intensityText} ${STRINGS.debugInfoQuiet}`
           : intensityText,
       );

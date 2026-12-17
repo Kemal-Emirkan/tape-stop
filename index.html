@@ -82,6 +82,59 @@
         display: none;
       }
 
+      /* Debug tuning panel (only with ?debug); floats over the right edge of the window. */
+      #debug-tuning {
+        position: fixed;
+        top: 0;
+        right: 0;
+        width: 20rem;
+        max-height: 100vh;
+        overflow-y: auto;
+        box-sizing: border-box;
+        padding: 0.5rem;
+        background: rgba(17, 17, 27, 0.92);
+        color: #cdd6f4;
+        font: 12px monospace;
+        z-index: 10;
+      }
+
+      #debug-tuning[hidden] {
+        display: none;
+      }
+
+      #debug-tuning h3 {
+        margin: 0.5rem 0 0.25rem;
+        font-size: 12px;
+        color: #f9e2af;
+      }
+
+      #debug-tuning label {
+        display: grid;
+        grid-template-columns: 9rem 1fr 3.5rem;
+        align-items: center;
+        gap: 0.25rem;
+      }
+
+      #debug-tuning label.changed span,
+      #debug-tuning label.changed output {
+        color: #f38ba8;
+      }
+
+      #debug-tuning output {
+        text-align: right;
+      }
+
+      #debug-tuning .buttons {
+        display: flex;
+        gap: 0.25rem;
+        margin-top: 0.25rem;
+      }
+
+      #debug-tuning p {
+        margin: 0.25rem 0 0;
+        color: #f38ba8;
+      }
+
       @keyframes media-spin {
         to {
           transform: rotate(360deg);
@@ -118,6 +171,7 @@
       </div>
     </div>
     <canvas id="debug-timeline" hidden></canvas>
+    <aside id="debug-tuning" hidden></aside>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

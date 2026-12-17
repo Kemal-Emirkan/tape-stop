@@ -1,0 +1,64 @@
+import type { ObstacleType } from '../audio/level/types';
+import {
+  ATTACK_DURATION_SEC,
+  ATTACK_RANGE_PX,
+  GRAVITY_PX_PER_SEC2,
+  JUMP_VELOCITY_PX_PER_SEC,
+  PLAYER_SIZE_PX,
+  SCROLL_SPEED_PX_PER_SEC,
+  SLIDE_DURATION_SEC,
+} from '../config/constants';
+
+/**
+ * Player physics that the debug view can tune at runtime. Everything else about the
+ * player (sizes, colors) stays a plain constant.
+ */
+export interface PhysicsSettings {
+  /** Downward acceleration while the player is in the air. */
+  gravityPxPerSec2: number;
+  /** Upward start speed of a jump. */
+  jumpVelocityPxPerSec: number;
+  /** How long a slide lasts after pressing the key once. */
+  slideDurationSec: number;
+  /** How long the attack stays active after pressing the key once. */
+  attackDurationSec: number;
+}
+
+/** Physics of the game as configured; used whenever the debug view changes nothing. */
+export const DEFAULT_PHYSICS: Readonly<PhysicsSettings> = {
+  gravityPxPerSec2: GRAVITY_PX_PER_SEC2,
+  jumpVelocityPxPerSec: JUMP_VELOCITY_PX_PER_SEC,
+  slideDurationSec: SLIDE_DURATION_SEC,
+  attackDurationSec: ATTACK_DURATION_SEC,
+};
+
+/**
+ * Time between the key press an obstacle asks for and the moment it is centered on the
+ * player. The level stores press times (the beat), so the player acts on the beat.
+ * - floor: the cube is at the top of its jump (v / g).
+ * - ceiling: the cube is halfway through its slide.
+ * - middle: middle of the press window in which the attack destroys the target
+ *   before it touches the cube.
+ *
+ * @param physics - Player physics the lead is computed for.
+ * @returns Lead in seconds per obstacle type.
+ */
+export function getActionLeadSec(physics: PhysicsSettings): Record<ObstacleType, number> {
+  return {
+    floor: physics.jumpVelocityPxPerSec / physics.gravityPxPerSec2,
+    ceiling: physics.slideDurationSec / 2,
+    middle:
+      (2 * PLAYER_SIZE_PX + ATTACK_RANGE_PX) / (2 * SCROLL_SPEED_PX_PER_SEC) +
+      physics.attackDurationSec / 2,
+  };
+}
+
+/**
+ * Time a full jump takes, up and down (2 * v / g).
+ *
+ * @param physics - Player physics.
+ * @returns Jump duration in seconds.
+ */
+export function getJumpDurationSec(physics: PhysicsSettings): number {
+  return (2 * physics.jumpVelocityPxPerSec) / physics.gravityPxPerSec2;
+}

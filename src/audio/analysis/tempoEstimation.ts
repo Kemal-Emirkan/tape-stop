@@ -1,10 +1,7 @@
 import {
-  MAX_TEMPO_BPM,
-  MIN_TEMPO_BPM,
+  DEFAULT_ANALYSIS_SETTINGS,
   SECONDS_PER_MINUTE,
-  TEMPO_PRIOR_CENTER_BPM,
-  TEMPO_PRIOR_WIDTH_OCTAVES,
-  TEMPO_SMOOTHING_RADIUS_SEC,
+  type AnalysisSettings,
 } from '../../config/analysis';
 import { movingAverage } from './smoothing';
 
@@ -24,14 +21,15 @@ function autocorrelationAt(values: Float32Array, lagFrames: number): number {
 }
 
 /**
- * Weight for a candidate tempo: 1 at TEMPO_PRIOR_CENTER_BPM, falling off on a log scale,
+ * Weight for a candidate tempo: 1 at the preferred tempo, falling off on a log scale,
  * so half and double tempo are treated alike.
  *
  * @param bpm - Candidate tempo in BPM.
+ * @param settings - Preferred tempo and width of the preference.
  * @returns Weight between 0 and 1.
  */
-function tempoPrior(bpm: number): number {
-  const octaves = Math.log2(bpm / TEMPO_PRIOR_CENTER_BPM) / TEMPO_PRIOR_WIDTH_OCTAVES;
+function tempoPrior(bpm: number, settings: Readonly<AnalysisSettings>): number {
+  const octaves = Math.log2(bpm / settings.tempoPriorCenterBpm) / settings.tempoPriorWidthOctaves;
   return Math.exp(-0.5 * octaves * octaves);
 }
 
@@ -46,17 +44,28 @@ function tempoPrior(bpm: number): number {
  *
  * @param spectralFlux - Flux per frame.
  * @param frameHopSec - Time between two frames in seconds.
+ * @param settings - Tempo range, preference and smoothing; the debug view passes tuned ones.
  * @returns Tempo in BPM, or null if the audio is too short or shows no periodicity.
  */
-export function estimateTempoBpm(spectralFlux: Float32Array, frameHopSec: number): number | null {
-  const minLagFrames = Math.max(1, Math.floor(SECONDS_PER_MINUTE / (MAX_TEMPO_BPM * frameHopSec)));
-  const maxLagFrames = Math.ceil(SECONDS_PER_MINUTE / (MIN_TEMPO_BPM * frameHopSec));
+export function estimateTempoBpm(
+  spectralFlux: Float32Array,
+  frameHopSec: number,
+  settings: Readonly<AnalysisSettings> = DEFAULT_ANALYSIS_SETTINGS,
+): number | null {
+  const minLagFrames = Math.max(
+    1,
+    Math.floor(SECONDS_PER_MINUTE / (settings.maxTempoBpm * frameHopSec)),
+  );
+  const maxLagFrames = Math.ceil(SECONDS_PER_MINUTE / (settings.minTempoBpm * frameHopSec));
   // The parabola needs the neighbor after maxLagFrames, and the sum needs some overlap.
   if (spectralFlux.length <= 2 * (maxLagFrames + 1)) return null;
 
   // Widening the peaks a little lets beats still overlap when the beat period falls
   // between two whole frames.
-  const smoothingRadiusFrames = Math.max(1, Math.round(TEMPO_SMOOTHING_RADIUS_SEC / frameHopSec));
+  const smoothingRadiusFrames = Math.max(
+    1,
+    Math.round(settings.tempoSmoothingRadiusSec / frameHopSec),
+  );
   const smoothed = movingAverage(spectralFlux, smoothingRadiusFrames);
   let mean = 0;
   for (const value of smoothed) mean += value;
@@ -68,7 +77,7 @@ export function estimateTempoBpm(spectralFlux: Float32Array, frameHopSec: number
   let bestScore = -Infinity;
   for (let lagFrames = minLagFrames; lagFrames <= maxLagFrames; lagFrames++) {
     const value = autocorrelationAt(centered, lagFrames);
-    const score = value * tempoPrior(SECONDS_PER_MINUTE / (lagFrames * frameHopSec));
+    const score = value * tempoPrior(SECONDS_PER_MINUTE / (lagFrames * frameHopSec), settings);
     if (score > bestScore) {
       bestScore = score;
       bestValue = value;

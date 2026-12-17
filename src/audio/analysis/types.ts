@@ -1,9 +1,13 @@
+import type { AnalysisSettings } from '../../config/analysis';
+
 /** Mono audio handed to the analysis. */
 export interface AnalysisInput {
   /** Mono samples, usually between -1 and 1. */
   samples: Float32Array;
   /** Sample rate of the samples in Hz. */
   sampleRateHz: number;
+  /** Analysis values to use; the defaults unless the debug view tuned them. */
+  settings: AnalysisSettings;
 }
 
 /**

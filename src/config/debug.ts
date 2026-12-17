@@ -1,4 +1,7 @@
 import type { SkipReason } from '../audio/level/types';
+import type { PhysicsSettings } from '../game/physics';
+import type { AnalysisSettings } from './analysis';
+import type { LevelGeneratorSettings } from './levelGenerator';
 
 /** URL query parameter that turns on the debug view, e.g. `index.html?debug`. */
 export const DEBUG_QUERY_PARAM = 'debug';
@@ -189,15 +192,58 @@ export const OVERLAY_EFFECT_BAR_TRACK_COLOR = '#45475a';
 export const OVERLAY_INACTIVE_TEXT_COLOR = '#7f849c';
 
 /** Actions that only exist in the debug view; kept apart from PlayerAction on purpose. */
-export type DebugAction = 'pause' | 'immortal';
+export type DebugAction = 'pause' | 'immortal' | 'tuning';
 
 /**
  * Keyboard bindings of the debug actions, as KeyboardEvent.code values.
- * pause freezes game and music without the pause menu; immortal keeps the last life.
+ * pause freezes game and music without the pause menu; immortal keeps the last life;
+ * tuning shows or hides the panel with the sliders.
  */
 export const DEBUG_KEY_BINDINGS: Readonly<Record<DebugAction, string>> = {
   pause: 'KeyP',
   immortal: 'KeyI',
+  tuning: 'KeyO',
+};
+
+/** Range and step of one slider in the tuning panel. */
+export interface TuningSliderSpec {
+  min: number;
+  max: number;
+  step: number;
+}
+
+/** Sliders of the level generator; applied live. */
+export const GENERATOR_SLIDERS: Readonly<Record<keyof LevelGeneratorSettings, TuningSliderSpec>> = {
+  introSec: { min: 0, max: 10, step: 0.5 },
+  reactionMarginSec: { min: 0, max: 0.5, step: 0.01 },
+  maxSameTypeInRow: { min: 1, max: 8, step: 1 },
+  quietIntensityThreshold: { min: 0, max: 1, step: 0.01 },
+  quietBeatStride: { min: 1, max: 6, step: 1 },
+  // Stays below 0.5, so one onset can never match two beats.
+  beatSearchRadiusRatio: { min: 0.05, max: 0.45, step: 0.01 },
+};
+
+/** Sliders of the analysis; applied with the "analyze again" button. */
+export const ANALYSIS_SLIDERS: Readonly<Record<keyof AnalysisSettings, TuningSliderSpec>> = {
+  onsetThresholdRadiusSec: { min: 0.05, max: 0.5, step: 0.01 },
+  onsetThresholdFactor: { min: 1, max: 3, step: 0.05 },
+  onsetThresholdOffset: { min: 0, max: 0.3, step: 0.01 },
+  onsetPeakRadiusSec: { min: 0.01, max: 0.1, step: 0.005 },
+  onsetMinGapSec: { min: 0.03, max: 0.3, step: 0.01 },
+  minTempoBpm: { min: 40, max: 120, step: 1 },
+  maxTempoBpm: { min: 120, max: 240, step: 1 },
+  tempoPriorCenterBpm: { min: 60, max: 200, step: 1 },
+  tempoPriorWidthOctaves: { min: 0.5, max: 4, step: 0.1 },
+  tempoSmoothingRadiusSec: { min: 0.01, max: 0.1, step: 0.005 },
+  intensitySmoothingRadiusSec: { min: 0.1, max: 3, step: 0.1 },
+};
+
+/** Sliders of the player physics; applied live, the level follows the new jump duration. */
+export const PHYSICS_SLIDERS: Readonly<Record<keyof PhysicsSettings, TuningSliderSpec>> = {
+  gravityPxPerSec2: { min: 800, max: 5000, step: 50 },
+  jumpVelocityPxPerSec: { min: 400, max: 1400, step: 10 },
+  slideDurationSec: { min: 0.1, max: 1.5, step: 0.05 },
+  attackDurationSec: { min: 0.05, max: 0.6, step: 0.01 },
 };
 
 /** Cursor over the timeline while seeking is possible. */
