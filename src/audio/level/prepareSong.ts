@@ -1,12 +1,17 @@
 import { analyzeAudioBuffer } from '../analysis/analyzeAudioBuffer';
+import type { AnalysisResult } from '../analysis/types';
 import type { LoadedMedia } from '../loadMediaFile';
 import { generateLevel } from './generateLevel';
-import type { LevelMap } from './types';
+import type { BeatDecision, LevelMap } from './types';
 
 /** A loaded song together with the level generated from it; ready to start. */
 export interface PreparedSong {
   media: LoadedMedia;
   level: LevelMap;
+  /** Analysis the level was built from; only the debug view reads it. */
+  analysis: AnalysisResult;
+  /** Generator decision per beat; only the debug view reads it. */
+  decisions: readonly BeatDecision[];
 }
 
 /** Error thrown when the audio analysis fails; selects its own user message. */
@@ -23,7 +28,7 @@ export class LevelPrepareError extends Error {
  * Analyzes a loaded song and generates its level.
  *
  * @param media - Decoded media file.
- * @returns The media together with its level.
+ * @returns The media together with its level and the data behind it.
  * @throws {LevelPrepareError} If the audio analysis fails.
  */
 export async function prepareSong(media: LoadedMedia): Promise<PreparedSong> {
@@ -34,5 +39,5 @@ export async function prepareSong(media: LoadedMedia): Promise<PreparedSong> {
     throw new LevelPrepareError(error);
   }
   // Outside the try: a bug in the generator must stay visible, not look like a bad song.
-  return { media, level: generateLevel(analysis) };
+  return { media, analysis, ...generateLevel(analysis) };
 }

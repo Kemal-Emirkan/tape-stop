@@ -56,6 +56,7 @@ export class Game {
    * @param getSongTimeSec - Returns the current song position; obstacles follow it.
    * @param isSongFinished - Returns true once the song has played to its end.
    * @param onWin - Called once when the song ends with the player still alive.
+   * @param getProgressRatio - Returns the played share of the song, 0–1, for the HUD.
    */
   constructor(
     private context: CanvasRenderingContext2D,
@@ -67,6 +68,7 @@ export class Game {
     private getSongTimeSec: () => number,
     private isSongFinished: () => boolean,
     private onWin: (livesLeft: number) => void,
+    private getProgressRatio: () => number,
   ) {
     this.corridor = new Corridor(context);
     this.player = new Player(context);
@@ -210,7 +212,7 @@ export class Game {
       if (!obstacle.isDestroyed) obstacle.render(this.songTimeSec);
     }
     this.player.render();
-    this.hud.render(this.player.lives);
+    this.hud.render(this.player.lives, this.getProgressRatio());
   }
 
   /** Maps key presses to game actions; held keys only trigger once. */

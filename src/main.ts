@@ -12,6 +12,7 @@ import { MediaPicker } from './ui/MediaPicker';
 import { PauseMenu } from './ui/PauseMenu';
 import { MainMenu } from './ui/MainMenu';
 import { getAudioGraph } from './audio/audioGraph';
+import { isDebugEnabled, mountDebugTimeline } from './debug/DebugTimeline';
 
 /** Converts requestAnimationFrame timestamps (ms) to seconds. */
 const MS_PER_SEC = 1000;
@@ -31,6 +32,9 @@ if (context === null) {
 }
 
 const musicPlayer = new MusicPlayer();
+
+// Only with ?debug in the URL; otherwise the page looks as before.
+const debugTimeline = isDebugEnabled() ? mountDebugTimeline() : null;
 
 // Song progress at the fatal hit; shown once the death animation is over.
 let progressAtDeathRatio = 0;
@@ -62,6 +66,7 @@ const game = new Game(
   () => musicPlayer.getSongTimeSec(),
   () => musicPlayer.state === 'ended',
   (livesLeft) => pauseMenu.showWin(livesLeft),
+  () => musicPlayer.getProgressRatio(),
 );
 
 // Song chosen and analyzed in the main menu; read on every start and restart.
@@ -101,6 +106,7 @@ const mainMenu = new MainMenu(restart);
 // The picker passes null after a failed load, so the state never shows a stale song.
 new MediaPicker((song) => {
   mediaState.current = song;
+  debugTimeline?.setSong(song);
   mainMenu.setStartAvailable(song !== null);
 });
 
@@ -119,6 +125,7 @@ function frame(nowMs: number): void {
     accumulatorSec -= FIXED_STEP_SEC;
   }
   game.render();
+  debugTimeline?.render(musicPlayer.getSongTimeSec());
   requestAnimationFrame(frame);
 }
 

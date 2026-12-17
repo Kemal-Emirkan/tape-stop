@@ -27,4 +27,15 @@ export const STRINGS = {
     'Die Tonspur dieser Videodatei ist nicht lesbar. Bitte wähle eine andere Datei oder ein anderes Format, zum Beispiel WebM oder eine reine Audiodatei (MP3, WAV, OGG).',
   mediaErrorAnalysis:
     'Der Song konnte nicht analysiert werden. Bitte versuche es erneut oder wähle eine andere Datei.',
+  debugBass: 'Bass',
+  debugMid: 'Mitten',
+  debugHigh: 'Höhen',
+  debugIntensity: 'Intensität',
+  debugQuietThreshold: 'leise-Grenze',
+  debugSkipIntro: 'Intro',
+  debugSkipQuiet: 'leise',
+  debugSkipGap: 'Abstand',
+  debugForcedType: 'Typ erzwungen',
+  debugBpm: '{bpm} BPM',
+  debugNoTempo: 'kein Tempo',
 } as const;
