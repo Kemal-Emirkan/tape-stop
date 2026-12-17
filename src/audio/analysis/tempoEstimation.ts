@@ -1,6 +1,7 @@
 import {
   DEFAULT_ANALYSIS_SETTINGS,
   SECONDS_PER_MINUTE,
+  TEMPO_MAX_REFINEMENT_SHIFT_FRAMES,
   type AnalysisSettings,
 } from '../../config/analysis';
 import { movingAverage } from './smoothing';
@@ -89,8 +90,17 @@ export function estimateTempoBpm(
   const before = autocorrelationAt(centered, bestLagFrames - 1);
   const after = autocorrelationAt(centered, bestLagFrames + 1);
   const curvature = before - 2 * bestValue + after;
-  const shift = curvature === 0 ? 0 : (before - after) / (2 * curvature);
-  const refinedLagFrames = bestLagFrames + shift;
+  // The best score need not be a local maximum of the autocorrelation itself (the tempo
+  // preference or the edge of the search range can pick it), and then the parabola
+  // extrapolates far away, even to negative lags. Limiting the shift prevents that.
+  const rawShift = curvature === 0 ? 0 : (before - after) / (2 * curvature);
+  const shift = Math.min(
+    TEMPO_MAX_REFINEMENT_SHIFT_FRAMES,
+    Math.max(-TEMPO_MAX_REFINEMENT_SHIFT_FRAMES, rawShift),
+  );
+  const refinedBpm = SECONDS_PER_MINUTE / ((bestLagFrames + shift) * frameHopSec);
 
-  return SECONDS_PER_MINUTE / (refinedLagFrames * frameHopSec);
+  // Rounding the lag range to whole frames and the refinement can each step a little
+  // past the configured range; the result stays inside it.
+  return Math.min(settings.maxTempoBpm, Math.max(settings.minTempoBpm, refinedBpm));
 }

@@ -34,11 +34,17 @@ export const ONSET_PEAK_RADIUS_SEC = 0.03;
 /** Shortest time between two onsets; stops one hit from being detected twice. */
 export const ONSET_MIN_GAP_SEC = 0.1;
 
-/** Slowest tempo the search considers; the refined result can lie slightly below. */
+/** Slowest tempo the search considers; the result never lies below. */
 export const MIN_TEMPO_BPM = 70;
 
-/** Fastest tempo the search considers; the refined result can lie slightly above. */
+/** Fastest tempo the search considers; the result never lies above. */
 export const MAX_TEMPO_BPM = 180;
+
+/**
+ * Largest shift of the parabola refinement in frames. A true peak lies within half a
+ * frame of the best whole frame; a larger shift means the parabola extrapolates.
+ */
+export const TEMPO_MAX_REFINEMENT_SHIFT_FRAMES = 0.5;
 
 /** Tempo the estimate leans towards when half or double tempo fit about as well. */
 export const TEMPO_PRIOR_CENTER_BPM = 120;
