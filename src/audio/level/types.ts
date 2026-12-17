@@ -12,7 +12,7 @@ export interface ObstacleSpawn {
 export type LevelMap = readonly ObstacleSpawn[];
 
 /** Why a beat did not become an obstacle. */
-export type SkipReason = 'intro' | 'quiet' | 'gap';
+export type SkipReason = 'intro' | 'density' | 'quiet' | 'gap';
 
 /** What the level generator did with one beat; recorded for the debug view. */
 export type BeatDecision =

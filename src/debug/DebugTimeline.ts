@@ -351,6 +351,7 @@ export class DebugTimeline {
       [TIMELINE_INTENSITY_COLOR, STRINGS.debugIntensity],
       [TIMELINE_QUIET_THRESHOLD_COLOR, STRINGS.debugQuietThreshold],
       [TIMELINE_SKIP_COLOR.intro, STRINGS.debugSkipIntro],
+      [TIMELINE_SKIP_COLOR.density, STRINGS.debugSkipDensity],
       [TIMELINE_SKIP_COLOR.quiet, STRINGS.debugSkipQuiet],
       [TIMELINE_SKIP_COLOR.gap, STRINGS.debugSkipGap],
       [TIMELINE_FORCED_TYPE_COLOR, STRINGS.debugForcedType],

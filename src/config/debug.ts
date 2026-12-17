@@ -94,6 +94,7 @@ export const TIMELINE_ONSET_COLOR = 'rgba(205, 214, 244, 0.15)';
 /** Color of a beat that is skipped, per reason. */
 export const TIMELINE_SKIP_COLOR: Readonly<Record<SkipReason, string>> = {
   intro: '#6c7086',
+  density: '#94e2d5',
   quiet: '#fab387',
   gap: '#f38ba8',
 };
@@ -215,6 +216,7 @@ export interface TuningSliderSpec {
 /** Sliders of the level generator; applied live. */
 export const GENERATOR_SLIDERS: Readonly<Record<keyof LevelGeneratorSettings, TuningSliderSpec>> = {
   introSec: { min: 0, max: 10, step: 0.5 },
+  beatStride: { min: 1, max: 4, step: 1 },
   reactionMarginSec: { min: 0, max: 0.5, step: 0.01 },
   maxSameTypeInRow: { min: 1, max: 8, step: 1 },
   quietIntensityThreshold: { min: 0, max: 1, step: 0.01 },

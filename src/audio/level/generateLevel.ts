@@ -40,8 +40,8 @@ function pickType(
 }
 
 /**
- * Turns a song analysis into a level. Rules, in this order: empty intro, fewer
- * obstacles in quiet passages, minimum gap, type from the dominant band with a
+ * Turns a song analysis into a level. Rules, in this order: empty intro, beat density,
+ * fewer obstacles in quiet passages, minimum gap, type from the dominant band with a
  * limit on repeats of the same type.
  *
  * Every beat is recorded with the rule that decided it, for the debug view.
@@ -62,12 +62,20 @@ export function generateLevel(
   const level: ObstacleSpawn[] = [];
   const decisions: BeatDecision[] = [];
   let lastTimeSec = -Infinity;
+  let beatCount = 0;
   let quietBeatCount = 0;
   let sameTypeCount = 0;
 
   for (const timeSec of selectBeatTimes(analysis, settings.beatSearchRadiusRatio)) {
     if (timeSec < settings.introSec) {
       decisions.push({ timeSec, outcome: 'intro' });
+      continue;
+    }
+
+    beatCount++;
+    // Keeps the first of every beatStride beats after the intro.
+    if ((beatCount - 1) % settings.beatStride !== 0) {
+      decisions.push({ timeSec, outcome: 'density' });
       continue;
     }
 

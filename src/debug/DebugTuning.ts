@@ -31,6 +31,7 @@ const PERCENT_PER_RATIO = 100;
 
 const GENERATOR_LABELS: Readonly<Record<keyof LevelGeneratorSettings, string>> = {
   introSec: STRINGS.debugSettingIntroSec,
+  beatStride: STRINGS.debugSettingBeatStride,
   reactionMarginSec: STRINGS.debugSettingReactionMarginSec,
   maxSameTypeInRow: STRINGS.debugSettingMaxSameTypeInRow,
   quietIntensityThreshold: STRINGS.debugSettingQuietIntensityThreshold,

@@ -11,6 +11,13 @@ export const LEVEL_INTRO_SEC = 3;
  */
 export const OBSTACLE_REACTION_MARGIN_SEC = 0.1;
 
+/**
+ * Only every n-th beat after the intro can become an obstacle (1 = every beat,
+ * 2 = every second beat). Counted on the beats themselves, so the grid stays even
+ * when other rules drop single beats. Sets the base difficulty.
+ */
+export const BEAT_STRIDE = 1;
+
 /** The same obstacle type may follow itself at most this often; then the next band is used. */
 export const MAX_SAME_TYPE_IN_ROW = 3;
 
@@ -30,6 +37,7 @@ export const BEAT_SEARCH_RADIUS_RATIO = 0.2;
 /** Rules of the level generator that the debug view can tune; see the constants above. */
 export interface LevelGeneratorSettings {
   introSec: number;
+  beatStride: number;
   reactionMarginSec: number;
   maxSameTypeInRow: number;
   quietIntensityThreshold: number;
@@ -40,6 +48,7 @@ export interface LevelGeneratorSettings {
 /** Generator rules as configured; used whenever the debug view changes nothing. */
 export const DEFAULT_LEVEL_GENERATOR_SETTINGS: Readonly<LevelGeneratorSettings> = {
   introSec: LEVEL_INTRO_SEC,
+  beatStride: BEAT_STRIDE,
   reactionMarginSec: OBSTACLE_REACTION_MARGIN_SEC,
   maxSameTypeInRow: MAX_SAME_TYPE_IN_ROW,
   quietIntensityThreshold: QUIET_INTENSITY_THRESHOLD,
