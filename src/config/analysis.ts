@@ -58,6 +58,12 @@ export const TEMPO_SMOOTHING_RADIUS_SEC = 0.025;
  */
 export const INTENSITY_SMOOTHING_RADIUS_SEC = 1;
 
+/**
+ * Share of the frames between two progress reports of the FFT step; 0.02 means about
+ * 50 reports per song, few enough to cost nothing next to the FFT.
+ */
+export const ANALYSIS_PROGRESS_STEP_RATIO = 0.02;
+
 /** Seconds per minute, used to convert between beat periods and BPM. */
 export const SECONDS_PER_MINUTE = 60;
 

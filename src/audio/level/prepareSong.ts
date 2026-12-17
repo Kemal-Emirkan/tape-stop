@@ -1,5 +1,5 @@
 import { analyzeAudioBuffer } from '../analysis/analyzeAudioBuffer';
-import type { AnalysisResult } from '../analysis/types';
+import type { AnalysisResult, AnalysisStage } from '../analysis/types';
 import type { LoadedMedia } from '../loadMediaFile';
 import { generateLevel } from './generateLevel';
 import type { BeatDecision, LevelMap } from './types';
@@ -13,6 +13,17 @@ export interface PreparedSong {
   /** Generator decision per beat; only the debug view reads it. */
   decisions: readonly BeatDecision[];
 }
+
+/** Steps of preparing a song, in order: the analysis steps, then level generation. */
+export type PrepareStage = AnalysisStage | 'level';
+
+/**
+ * Receives progress reports while a song is prepared.
+ *
+ * @param stage - Step that is running.
+ * @param ratio - Share of that step done, 0–1; 0 for steps without finer reports.
+ */
+export type PrepareProgressHandler = (stage: PrepareStage, ratio: number) => void;
 
 /** Error thrown when the audio analysis fails; selects its own user message. */
 export class LevelPrepareError extends Error {
@@ -28,16 +39,21 @@ export class LevelPrepareError extends Error {
  * Analyzes a loaded song and generates its level.
  *
  * @param media - Decoded media file.
+ * @param onProgress - Optional; told which step runs, for the debug view.
  * @returns The media together with its level and the data behind it.
  * @throws {LevelPrepareError} If the audio analysis fails.
  */
-export async function prepareSong(media: LoadedMedia): Promise<PreparedSong> {
+export async function prepareSong(
+  media: LoadedMedia,
+  onProgress?: PrepareProgressHandler,
+): Promise<PreparedSong> {
   let analysis;
   try {
-    analysis = await analyzeAudioBuffer(media.audioBuffer);
+    analysis = await analyzeAudioBuffer(media.audioBuffer, undefined, onProgress);
   } catch (error) {
     throw new LevelPrepareError(error);
   }
+  onProgress?.('level', 0);
   // Outside the try: a bug in the generator must stay visible, not look like a bad song.
   return { media, analysis, ...generateLevel(analysis) };
 }

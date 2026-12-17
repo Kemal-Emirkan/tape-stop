@@ -26,6 +26,9 @@ const CHANGED_CLASS = 'changed';
 /** CSS class of the button row below a slider group; see index.html. */
 const BUTTONS_CLASS = 'buttons';
 
+/** Converts a ratio (0–1) to percent. */
+const PERCENT_PER_RATIO = 100;
+
 const GENERATOR_LABELS: Readonly<Record<keyof LevelGeneratorSettings, string>> = {
   introSec: STRINGS.debugSettingIntroSec,
   reactionMarginSec: STRINGS.debugSettingReactionMarginSec,
@@ -347,7 +350,13 @@ export class DebugTuning {
     this.status.textContent = '';
 
     try {
-      const analysis = await analyzeAudioBuffer(audioBuffer, this.analysis);
+      const analysis = await analyzeAudioBuffer(audioBuffer, this.analysis, (stage, ratio) => {
+        if (stage !== 'features' || run !== this.analysisRun) return;
+        this.analyzeButton.textContent = STRINGS.debugTuningAnalyzingPercent.replace(
+          '{percent}',
+          Math.round(ratio * PERCENT_PER_RATIO).toString(),
+        );
+      });
       if (run !== this.analysisRun || this.song === null) return;
       this.song = { ...this.song, analysis };
       this.regenerate();

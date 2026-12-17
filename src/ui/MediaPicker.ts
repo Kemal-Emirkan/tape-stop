@@ -1,4 +1,9 @@
-import { LevelPrepareError, prepareSong, type PreparedSong } from '../audio/level/prepareSong';
+import {
+  LevelPrepareError,
+  prepareSong,
+  type PreparedSong,
+  type PrepareStage,
+} from '../audio/level/prepareSong';
 import { loadMediaFile, MediaLoadError, releaseCurrentMedia } from '../audio/loadMediaFile';
 import {
   DURATION_SECONDS_DIGITS,
@@ -15,6 +20,17 @@ const HINT_ID = 'media-hint';
 const STATUS_ID = 'media-status';
 const SPINNER_ID = 'media-spinner';
 const ERROR_ID = 'media-error';
+
+/** Steps of loading a song, in order: reading and decoding the file, then preparing it. */
+export type LoadStage = 'reading' | PrepareStage;
+
+/**
+ * Receives progress reports while a file is loaded.
+ *
+ * @param stage - Step that is running.
+ * @param ratio - Share of that step done, 0–1; 0 for steps without finer reports.
+ */
+export type LoadProgressHandler = (stage: LoadStage, ratio: number) => void;
 
 /**
  * Formats a duration as minutes and seconds.
@@ -65,8 +81,12 @@ export class MediaPicker {
    *
    * @param onChange - Called with the analyzed song after a successful load, or with null
    *   after a failed one, so the caller never keeps a song that is no longer shown.
+   * @param onProgress - Optional; told which loading step runs, for the debug view.
    */
-  constructor(private onChange: (song: PreparedSong | null) => void) {
+  constructor(
+    private onChange: (song: PreparedSong | null) => void,
+    private onProgress?: LoadProgressHandler,
+  ) {
     const label = document.getElementById(LABEL_ID);
     const input = document.getElementById(INPUT_ID);
     const hint = document.getElementById(HINT_ID);
@@ -111,9 +131,10 @@ export class MediaPicker {
     this.input.disabled = true;
 
     try {
+      this.onProgress?.('reading', 0);
       const media = await loadMediaFile(file);
       this.status.textContent = STRINGS.mediaAnalyzing;
-      const song = await prepareSong(media);
+      const song = await prepareSong(media, this.onProgress);
       this.status.textContent = STRINGS.mediaLoaded
         .replace('{fileName}', media.fileName)
         .replace('{duration}', formatDuration(media.durationSec));

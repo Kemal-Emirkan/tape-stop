@@ -50,3 +50,22 @@ export interface AnalysisResult {
 /** Message the analysis worker sends back. */
 export type AnalysisResponse =
   { isOk: true; result: AnalysisResult } | { isOk: false; message: string };
+
+/**
+ * Steps of the analysis, in order, for progress reports. "mixing" runs on the main thread
+ * before the worker starts; the others run inside the worker.
+ */
+export type AnalysisStage = 'mixing' | 'features' | 'onsets' | 'tempo' | 'bands';
+
+/**
+ * Receives progress reports: the step that is running and how much of it is done.
+ *
+ * @param stage - Step that is running.
+ * @param ratio - Share of that step done, 0–1; 0 for steps without finer reports.
+ */
+export type AnalysisProgressHandler = (stage: AnalysisStage, ratio: number) => void;
+
+/** Any message from the analysis worker: a progress report or the final response. */
+export type AnalysisWorkerMessage =
+  | { kind: 'progress'; stage: AnalysisStage; ratio: number }
+  | { kind: 'response'; response: AnalysisResponse };

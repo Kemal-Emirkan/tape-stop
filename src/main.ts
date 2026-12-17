@@ -16,6 +16,7 @@ import { isDebugEnabled, mountDebugTimeline } from './debug/DebugTimeline';
 import { DebugOverlay } from './debug/DebugOverlay';
 import { DebugNavigation } from './debug/DebugNavigation';
 import { DebugTuning } from './debug/DebugTuning';
+import { DebugLoadProgress } from './debug/DebugLoadProgress';
 
 /** Converts requestAnimationFrame timestamps (ms) to seconds. */
 const MS_PER_SEC = 1000;
@@ -133,16 +134,22 @@ function backToMainMenu(): void {
 
 const mainMenu = new MainMenu(restart);
 
+const debugLoadProgress = isDebugEnabled() ? new DebugLoadProgress() : null;
+
 // The picker passes null after a failed load, so the state never shows a stale song.
-new MediaPicker((song) => {
-  mediaState.current = song;
-  debugTimeline?.clearHits();
-  debugTimeline?.setSong(song);
-  debugOverlay?.setSong(song);
-  // Rebuilds the level with tuned settings, if any, and publishes it again.
-  debugTuning?.setSong(song);
-  mainMenu.setStartAvailable(song !== null);
-});
+new MediaPicker(
+  (song) => {
+    debugLoadProgress?.finish(song !== null);
+    mediaState.current = song;
+    debugTimeline?.clearHits();
+    debugTimeline?.setSong(song);
+    debugOverlay?.setSong(song);
+    // Rebuilds the level with tuned settings, if any, and publishes it again.
+    debugTuning?.setSong(song);
+    mainMenu.setStartAvailable(song !== null);
+  },
+  debugLoadProgress === null ? undefined : (stage, ratio) => debugLoadProgress.report(stage, ratio),
+);
 
 let lastTimeSec = performance.now() / MS_PER_SEC;
 let accumulatorSec = 0;
