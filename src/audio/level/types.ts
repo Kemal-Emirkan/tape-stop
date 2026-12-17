@@ -4,7 +4,7 @@ export type ObstacleType = 'floor' | 'ceiling' | 'middle';
 /** A single obstacle in a level: what arrives and when. */
 export interface ObstacleSpawn {
     type: ObstacleType;
-    /** Song time at which the obstacle reaches the player. */
+  /** Song time at which the player should press the key, i.e. the beat. */
     timeSec:number;
 }
 

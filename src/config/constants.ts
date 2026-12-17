@@ -1,3 +1,5 @@
+import type { ObstacleType } from '../audio/level/types';
+
 /** Logical canvas width in pixels; CSS only scales the display. */
 export const CANVAS_WIDTH_PX = 960;
 
@@ -93,6 +95,22 @@ export const MIDDLE_OBSTACLE_COLOR = '#cba6f7';
 
 /** Fill color of an obstacle after it hit the player. */
 export const OBSTACLE_HIT_COLOR = '#d20f39';
+
+/**
+ * Time between the key press an obstacle asks for and the moment it is centered on the
+ * player. The level stores press times (the beat), so the player acts on the beat.
+ * - floor: the cube is at the top of its jump (v / g).
+ * - ceiling: the cube is halfway through its slide.
+ * - middle: middle of the press window in which the attack destroys the target
+ *   before it touches the cube.
+ */
+export const ACTION_LEAD_SEC: Readonly<Record<ObstacleType, number>> = {
+  floor: JUMP_VELOCITY_PX_PER_SEC / GRAVITY_PX_PER_SEC2,
+  ceiling: SLIDE_DURATION_SEC / 2,
+  middle:
+    (2 * PLAYER_SIZE_PX + ATTACK_RANGE_PX) / (2 * SCROLL_SPEED_PX_PER_SEC) +
+    ATTACK_DURATION_SEC / 2,
+};
 
 /** Height of the tucked cube while in the air; shrinks from the bottom. */
 export const JUMP_HEIGHT_PX = 20;
