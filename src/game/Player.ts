@@ -40,12 +40,21 @@ export class Player {
   private attackTimeLeftSec = 0;
 
   /** Remaining lives, 0 means game over. */
-  private livesLeft = STARTING_LIVES;
+  private livesLeft: number;
 
   /** Remaining freeze time of the death animation before the hop. */
   private deathPauseLeftSec = 0;
 
-  constructor(private context: CanvasRenderingContext2D) {}
+  /**
+   * @param context - 2D context of the game.
+   * @param lives - Lives to start with; a debug seek carries them over.
+   */
+  constructor(
+    private context: CanvasRenderingContext2D,
+    lives: number = STARTING_LIVES,
+  ) {
+    this.livesLeft = lives;
+  }
 
   /** Remaining lives of the current run. */
   get lives(): number {

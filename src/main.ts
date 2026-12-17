@@ -14,6 +14,7 @@ import { MainMenu } from './ui/MainMenu';
 import { getAudioGraph } from './audio/audioGraph';
 import { isDebugEnabled, mountDebugTimeline } from './debug/DebugTimeline';
 import { DebugOverlay } from './debug/DebugOverlay';
+import { DebugNavigation } from './debug/DebugNavigation';
 
 /** Converts requestAnimationFrame timestamps (ms) to seconds. */
 const MS_PER_SEC = 1000;
@@ -50,7 +51,8 @@ const game = new Game(
       musicPlayer.pause();
     } else {
       pauseMenu.hide();
-      musicPlayer.resume();
+      // Leaving the menu must not start the music while the debug pause still holds the run.
+      if (!game.debugHeld) musicPlayer.resume();
     }
   },
   restart,
@@ -58,8 +60,18 @@ const game = new Game(
     // First hit is level 0; the hit that ends the run is handled by onDeath.
     const levelIndex = STARTING_LIVES - livesLeft - 1;
     getAudioGraph().degradation.trigger(obstacleType, levelIndex);
+    debugTimeline?.addHit({
+      timeSec: musicPlayer.getSongTimeSec(),
+      type: obstacleType,
+      levelIndex,
+    });
   },
-  () => {
+  (obstacleType) => {
+    debugTimeline?.addHit({
+      timeSec: musicPlayer.getSongTimeSec(),
+      type: obstacleType,
+      levelIndex: null,
+    });
     // Read before the tape stop, which still moves the song time on while it runs down.
     progressAtDeathRatio = musicPlayer.getProgressRatio();
     musicPlayer.tapeStop();
@@ -70,6 +82,9 @@ const game = new Game(
   (livesLeft) => pauseMenu.showWin(livesLeft),
   () => musicPlayer.getProgressRatio(),
 );
+
+const debugNavigation =
+  debugTimeline === null ? null : new DebugNavigation(debugTimeline.canvas, game, musicPlayer);
 
 // Song chosen and analyzed in the main menu; read on every start and restart.
 const mediaState: { current: PreparedSong | null } = { current: null };
@@ -86,6 +101,7 @@ function startSong(song: PreparedSong): void {
   game.start(song.level);
   getAudioGraph().degradation.reset();
   musicPlayer.play(song.media.audioBuffer);
+  debugTimeline?.clearHits();
 }
 
 /** Starts the loaded song again from the beginning; does nothing without a song. */
@@ -101,6 +117,7 @@ function backToMainMenu(): void {
   musicPlayer.stop();
   pauseMenu.hide();
   mainMenu.show();
+  debugTimeline?.clearHits();
 }
 
 const mainMenu = new MainMenu(restart);
@@ -120,6 +137,7 @@ function frame(nowMs: number): void {
   const nowSec = nowMs / MS_PER_SEC;
   accumulatorSec += Math.min(nowSec - lastTimeSec, MAX_FRAME_TIME_SEC);
   lastTimeSec = nowSec;
+  debugNavigation?.update();
 
   // Run as many fixed steps as real time has passed, so the simulation
   // behaves the same on 60 Hz and 144 Hz displays.
@@ -128,7 +146,12 @@ function frame(nowMs: number): void {
     accumulatorSec -= FIXED_STEP_SEC;
   }
   game.render();
-  debugOverlay?.render(game.getDebugSnapshot(), nowSec);
+  if (debugOverlay !== null) {
+    // Only during a run: in the main menu the audio graph may not exist yet.
+    const effectValues =
+      musicPlayer.state === 'stopped' ? null : getAudioGraph().degradation.getCurrentValues();
+    debugOverlay.render(game.getDebugSnapshot(), nowSec, effectValues);
+  }
   debugTimeline?.render(musicPlayer.getSongTimeSec());
   requestAnimationFrame(frame);
 }

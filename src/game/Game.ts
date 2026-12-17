@@ -15,6 +15,9 @@ const ACTION_BY_KEY = new Map<string, PlayerAction>(
 /** How long an obstacle needs to cross the canvas; obstacles are spawned this early. */
 const SPAWN_LOOKAHEAD_SEC = CANVAS_WIDTH_PX / SCROLL_SPEED_PX_PER_SEC;
 
+/** Lives an immortal player never drops below. */
+const IMMORTAL_MIN_LIVES = 1;
+
 /** One obstacle as the debug overlay sees it. */
 export interface ObstacleDebugInfo {
   type: ObstacleType;
@@ -27,6 +30,8 @@ export interface ObstacleDebugInfo {
 /** Read-only view of the current step for the debug overlay. */
 export interface GameDebugSnapshot {
   songTimeSec: number;
+  lives: number;
+  isImmortal: boolean;
   playerHitbox: Rect;
   attackBox: Rect | null;
   obstacles: readonly ObstacleDebugInfo[];
@@ -61,6 +66,15 @@ export class Game {
   /** Set once the song has been survived to its end; the run stands still from then on. */
   private isWon = false;
 
+  /** Debug pause: freezes the run like the pause, but without the pause menu. */
+  private isDebugHeld = false;
+
+  /**
+   * Debug immortality: the last life is never lost, so hits keep punishing at the strongest
+   * level instead of ending the run. Survives restarts on purpose.
+   */
+  private isImmortal = false;
+
   /**
    * Creates all game objects and starts listening for keyboard input.
    *
@@ -68,7 +82,7 @@ export class Game {
    * @param onPauseChange - Called whenever the game is paused or resumed.
    * @param onRestart - Called when the player presses the restart key.
    * @param onHit - Called when the player loses a life but is still alive.
-   * @param onDeath - Called once when the player loses their last life.
+   * @param onDeath - Called once when the player loses their last life, with the obstacle type.
    * @param onGameOver - Called once when the death animation has finished.
    * @param getSongTimeSec - Returns the current song position; obstacles follow it.
    * @param isSongFinished - Returns true once the song has played to its end.
@@ -80,7 +94,7 @@ export class Game {
     private onPauseChange: (isPaused: boolean) => void,
     private onRestart: () => void,
     private onHit: (obstacleType: ObstacleType, livesLeft: number) => void,
-    private onDeath: () => void,
+    private onDeath: (obstacleType: ObstacleType) => void,
     private onGameOver: () => void,
     private getSongTimeSec: () => number,
     private isSongFinished: () => boolean,
@@ -107,6 +121,7 @@ export class Game {
     this.level = level;
     this.resetRun();
     this.isPaused = false;
+    this.isDebugHeld = false;
     this.isRunning = true;
   }
 
@@ -115,6 +130,7 @@ export class Game {
     this.level = [];
     this.resetRun();
     this.isPaused = false;
+    this.isDebugHeld = false;
     this.isRunning = false;
   }
 
@@ -145,6 +161,93 @@ export class Game {
     this.setPaused(!this.isPaused);
   }
 
+  /** Whether the debug pause currently holds the run. */
+  get debugHeld(): boolean {
+    return this.isDebugHeld;
+  }
+
+  /**
+   * Freezes or releases the run for the debug pause; does not notify onPauseChange,
+   * so no menu appears. The caller pauses the music itself.
+   *
+   * @param isHeld - True to freeze, false to release.
+   */
+  setDebugHeld(isHeld: boolean): void {
+    this.isDebugHeld = isHeld;
+  }
+
+  /** Whether debug immortality is on. */
+  get immortal(): boolean {
+    return this.isImmortal;
+  }
+
+  /**
+   * Turns debug immortality on or off; does not give back lives already lost.
+   *
+   * @param isImmortal - True to keep the last life on every hit.
+   */
+  setImmortal(isImmortal: boolean): void {
+    this.isImmortal = isImmortal;
+  }
+
+  /**
+   * Whether debug pause and seeking are allowed: only in a running run, outside the
+   * pause menu, and neither after death nor after a win. A seek there would have to undo
+   * the tape stop and hand out lives, which is a restart and not a jump.
+   *
+   * @returns True if the debug navigation may act.
+   */
+  canDebugNavigate(): boolean {
+    return (
+      this.isRunning && !this.isPaused && !this.isGameOver && !this.isWon && !this.player.isDead
+    );
+  }
+
+  /**
+   * Debug jump: puts the run at a song time. The player starts fresh but keeps their lives;
+   * the obstacles are rebuilt for the visible stretch only, already passed ones are left out.
+   *
+   * @param timeSec - Song time to show; the caller seeks the music to the same time.
+   */
+  seekTo(timeSec: number): void {
+    if (!this.canDebugNavigate()) return;
+
+    this.songTimeSec = timeSec;
+    this.player = new Player(this.context, this.player.lives);
+    this.corridor.update(this.songTimeSec);
+    this.obstacles = [];
+    // One canvas width back covers every obstacle that can still be on the canvas;
+    // dropPassedObstacles removes the rest.
+    this.nextSpawnIndex = this.findFirstSpawnIndex(this.songTimeSec - SPAWN_LOOKAHEAD_SEC);
+    this.spawnUpcoming();
+    this.dropPassedObstacles();
+  }
+
+  /**
+   * Binary search over the level, which is sorted by time.
+   *
+   * @param fromSec - Earliest spawn time of interest.
+   * @returns Index of the first spawn at or after fromSec, or the level length if there is none.
+   */
+  private findFirstSpawnIndex(fromSec: number): number {
+    let low = 0;
+    let high = this.level.length;
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      const spawn = this.level[mid];
+      if (spawn !== undefined && spawn.timeSec < fromSec) low = mid + 1;
+      else high = mid;
+    }
+    return low;
+  }
+
+  /** Drops obstacles that have left the canvas on the left. */
+  private dropPassedObstacles(): void {
+    this.obstacles = this.obstacles.filter(
+      (obstacle) => obstacle.getRect(this.songTimeSec).xPx + OBSTACLE_WIDTH_PX >= 0,
+    );
+  }
+
   /** Creates an Obstacle for every spawn of the level that reaches the canvas within the lookahead. */
   private spawnUpcoming(): void {
     let spawn = this.level[this.nextSpawnIndex];
@@ -157,13 +260,15 @@ export class Game {
 
   /**
    * Advances the game state by one fixed simulation step.
-   * Does nothing before the start, while paused, or after game over.
+   * Does nothing before the start, while paused (also by the debug pause), or after game over.
    * After death the world keeps following the song time, which runs down with the tape stop.
    *
    * @param deltaSec - Duration of the step in seconds.
    */
   update(deltaSec: number): void {
-    if (!this.isRunning || this.isPaused || this.isGameOver || this.isWon) return;
+    if (!this.isRunning || this.isPaused || this.isDebugHeld || this.isGameOver || this.isWon) {
+      return;
+    }
     this.songTimeSec = this.getSongTimeSec();
 
     // A dead player never wins; the game over follows once the cube has fallen out.
@@ -174,10 +279,7 @@ export class Game {
     }
 
     this.spawnUpcoming();
-    // Drop obstacles that have left the canvas on the left.
-    this.obstacles = this.obstacles.filter(
-      (obstacle) => obstacle.getRect(this.songTimeSec).xPx + OBSTACLE_WIDTH_PX >= 0,
-    );
+    this.dropPassedObstacles();
 
     this.corridor.update(this.songTimeSec);
     // TODO(#13): decide in playtests whether player physics should follow the song time too.
@@ -210,9 +312,10 @@ export class Game {
 
       if (rectsOverlap(body, rect)) {
         obstacle.hasHit = true;
-        this.player.loseLife();
+        // Immortal: the hit still punishes, at the level of the last life.
+        if (!this.isImmortal || this.player.lives > IMMORTAL_MIN_LIVES) this.player.loseLife();
         if (this.player.isDead) {
-          this.onDeath();
+          this.onDeath(obstacle.type);
           return;
         }
         this.onHit(obstacle.type, this.player.lives);
@@ -240,6 +343,8 @@ export class Game {
   getDebugSnapshot(): GameDebugSnapshot {
     return {
       songTimeSec: this.songTimeSec,
+      lives: this.player.lives,
+      isImmortal: this.isImmortal,
       playerHitbox: this.player.getHitbox(),
       attackBox: this.player.getAttackBox(),
       obstacles: this.obstacles.map((obstacle) => ({
@@ -262,7 +367,8 @@ export class Game {
 
       // After death or win only restart works; the end screen offers the rest.
       if ((this.player.isDead || this.isWon) && action !== 'restart') return;
-      if (this.isPaused && action !== 'pause' && action !== 'restart') return;
+      const isFrozen = this.isPaused || this.isDebugHeld;
+      if (isFrozen && action !== 'pause' && action !== 'restart') return;
 
       switch (action) {
         case 'jump':

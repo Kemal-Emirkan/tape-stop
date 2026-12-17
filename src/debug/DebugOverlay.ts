@@ -6,23 +6,34 @@ import {
   CANVAS_WIDTH_PX,
   CEILING_HEIGHT_PX,
   FLOOR_HEIGHT_PX,
+  HUD_LIFE_SIZE_PX,
   HUD_MARGIN_PX,
   HUD_PROGRESS_HEIGHT_PX,
   PLAYER_X_PX,
   SCROLL_SPEED_PX_PER_SEC,
+  STARTING_LIVES,
 } from '../config/constants';
 import {
   OVERLAY_ATTACK_BOX_COLOR,
   OVERLAY_BEAT_LINE_ALPHA,
   OVERLAY_DECIMALS,
   OVERLAY_DESTROYED_DASH_PX,
+  OVERLAY_EFFECT_ACTIVE_RATIO,
+  OVERLAY_EFFECT_BAR_COLOR,
+  OVERLAY_EFFECT_BAR_TRACK_COLOR,
   OVERLAY_FONT,
   OVERLAY_FPS_SMOOTHING,
+  OVERLAY_INACTIVE_TEXT_COLOR,
   OVERLAY_INFO_HEIGHT_PX,
   OVERLAY_LABEL_GAP_PX,
   OVERLAY_LINE_WIDTH_PX,
   OVERLAY_OBSTACLE_BOX_COLOR,
   OVERLAY_OBSTACLE_HIT_BOX_COLOR,
+  OVERLAY_PANEL_BAR_HEIGHT_PX,
+  OVERLAY_PANEL_BAR_WIDTH_PX,
+  OVERLAY_PANEL_BAR_X_PX,
+  OVERLAY_PANEL_ROW_HEIGHT_PX,
+  OVERLAY_PANEL_WIDTH_PX,
   OVERLAY_PLAYER_BOX_COLOR,
   OVERLAY_PRESS_LINE_COLOR,
   OVERLAY_TEXT_BACKGROUND_COLOR,
@@ -31,6 +42,12 @@ import {
   TIMELINE_BEAT_KEPT_COLOR,
   TIMELINE_SKIP_COLOR,
 } from '../config/debug';
+import {
+  DEGRADATION_NEUTRAL_VALUE,
+  DEGRADATION_PEAK_VALUE,
+  DEGRADATION_RECOVERY_SEC,
+  type DegradationKind,
+} from '../config/degradation';
 import { QUIET_INTENSITY_THRESHOLD } from '../config/levelGenerator';
 import { STRINGS } from '../config/strings';
 import type { Rect } from '../game/collision';
@@ -54,6 +71,66 @@ const LABEL_BY_TYPE: Readonly<Record<ObstacleType, string>> = {
  */
 function formatNumber(value: number): string {
   return value.toFixed(OVERLAY_DECIMALS);
+}
+
+/** Converts the distortion wet ratio (0–1) to percent. */
+const PERCENT_PER_RATIO = 100;
+
+/** Every effect, in the order of the neutral-value table. */
+const EFFECT_KINDS = Object.keys(DEGRADATION_NEUTRAL_VALUE) as DegradationKind[];
+
+/** Highest hit level the config defines; a hit beyond it repeats this one. */
+const MAX_HIT_LEVEL = DEGRADATION_RECOVERY_SEC.length;
+
+/** Top edge of the punishment panel, below the row of life icons. */
+const PANEL_TOP_PX = 2 * HUD_MARGIN_PX + HUD_LIFE_SIZE_PX;
+
+/** Left edge of the punishment panel, flush with the right margin. */
+const PANEL_LEFT_PX = CANVAS_WIDTH_PX - HUD_MARGIN_PX - OVERLAY_PANEL_WIDTH_PX;
+
+/** Name and value format of each effect in the punishment panel. */
+const EFFECT_DISPLAY: Readonly<
+  Record<DegradationKind, { label: string; format: (value: number) => string }>
+> = {
+  lowCut: { label: STRINGS.debugEffectLowCut, format: formatDb },
+  midCut: { label: STRINGS.debugEffectMidCut, format: formatDb },
+  highCut: { label: STRINGS.debugEffectHighCut, format: formatDb },
+  lowpass: {
+    label: STRINGS.debugEffectLowpass,
+    format: (hz) => STRINGS.debugUnitHz.replace('{value}', Math.round(hz).toString()),
+  },
+  distortion: {
+    label: STRINGS.debugEffectDistortion,
+    format: (wet) =>
+      STRINGS.debugUnitPercent.replace('{value}', Math.round(wet * PERCENT_PER_RATIO).toString()),
+  },
+  playbackRate: {
+    label: STRINGS.debugEffectPlaybackRate,
+    format: (rate) => STRINGS.debugUnitFactor.replace('{value}', formatNumber(rate)),
+  },
+};
+
+/**
+ * @param db - Gain in decibels.
+ * @returns The gain with unit.
+ */
+function formatDb(db: number): string {
+  return STRINGS.debugUnitDb.replace('{value}', formatNumber(db));
+}
+
+/**
+ * How strong an effect currently is, measured against its strongest configured peak.
+ *
+ * @param kind - Effect to measure.
+ * @param value - Current value in config units.
+ * @returns 0 for neutral, 1 for the strongest peak or beyond (the tape stop goes further).
+ */
+function effectStrength(kind: DegradationKind, value: number): number {
+  const neutral = DEGRADATION_NEUTRAL_VALUE[kind];
+  const strongestPeak = DEGRADATION_PEAK_VALUE[kind].at(-1) ?? neutral;
+  const range = Math.abs(strongestPeak - neutral);
+  if (range === 0) return 0;
+  return Math.min(Math.abs(value - neutral) / range, 1);
 }
 
 /**
@@ -94,8 +171,13 @@ export class DebugOverlay {
    *
    * @param snapshot - State of the current step.
    * @param nowSec - Frame timestamp in seconds, for the FPS value.
+   * @param effectValues - Current value per punishment effect, or null while no run is active.
    */
-  render(snapshot: GameDebugSnapshot, nowSec: number): void {
+  render(
+    snapshot: GameDebugSnapshot,
+    nowSec: number,
+    effectValues: Readonly<Record<DegradationKind, number>> | null,
+  ): void {
     this.updateFps(nowSec);
     const ctx = this.context;
     ctx.save();
@@ -108,8 +190,78 @@ export class DebugOverlay {
     this.strokeRect(snapshot.playerHitbox, OVERLAY_PLAYER_BOX_COLOR);
     if (snapshot.attackBox !== null) this.strokeRect(snapshot.attackBox, OVERLAY_ATTACK_BOX_COLOR);
     this.drawInfoRow(snapshot.songTimeSec);
+    if (effectValues !== null) this.drawPunishmentPanel(snapshot, effectValues);
 
     ctx.restore();
+  }
+
+  /**
+   * Draws the hit level and every punishment effect with its current value and a
+   * strength bar in the top right, below the lives. Neutral effects are dimmed.
+   *
+   * @param snapshot - State of the current step, for lives and immortality.
+   * @param effectValues - Current value per effect.
+   */
+  private drawPunishmentPanel(
+    snapshot: GameDebugSnapshot,
+    effectValues: Readonly<Record<DegradationKind, number>>,
+  ): void {
+    const ctx = this.context;
+    const rowCount = EFFECT_KINDS.length + 1;
+    ctx.fillStyle = OVERLAY_TEXT_BACKGROUND_COLOR;
+    ctx.fillRect(
+      PANEL_LEFT_PX,
+      PANEL_TOP_PX,
+      OVERLAY_PANEL_WIDTH_PX,
+      rowCount * OVERLAY_PANEL_ROW_HEIGHT_PX + 2 * OVERLAY_TEXT_PADDING_PX,
+    );
+
+    const textLeftPx = PANEL_LEFT_PX + OVERLAY_TEXT_PADDING_PX;
+    const textRightPx = PANEL_LEFT_PX + OVERLAY_PANEL_WIDTH_PX - OVERLAY_TEXT_PADDING_PX;
+    const rowCenterPx = (row: number): number =>
+      PANEL_TOP_PX +
+      OVERLAY_TEXT_PADDING_PX +
+      row * OVERLAY_PANEL_ROW_HEIGHT_PX +
+      OVERLAY_PANEL_ROW_HEIGHT_PX / 2;
+    ctx.textBaseline = 'middle';
+
+    const hitLevel = Math.min(STARTING_LIVES - snapshot.lives, MAX_HIT_LEVEL);
+    const title = STRINGS.debugPanelTitle
+      .replace('{level}', hitLevel.toString())
+      .replace('{maxLevel}', MAX_HIT_LEVEL.toString());
+    ctx.fillStyle = OVERLAY_TEXT_COLOR;
+    ctx.textAlign = 'left';
+    ctx.fillText(
+      snapshot.isImmortal ? title + STRINGS.debugInfoSeparator + STRINGS.debugImmortal : title,
+      textLeftPx,
+      rowCenterPx(0),
+    );
+
+    EFFECT_KINDS.forEach((kind, index) => {
+      const yPx = rowCenterPx(index + 1);
+      const value = effectValues[kind];
+      const strength = effectStrength(kind, value);
+      const { label, format } = EFFECT_DISPLAY[kind];
+
+      ctx.fillStyle =
+        strength > OVERLAY_EFFECT_ACTIVE_RATIO ? OVERLAY_TEXT_COLOR : OVERLAY_INACTIVE_TEXT_COLOR;
+      ctx.textAlign = 'left';
+      ctx.fillText(label, textLeftPx, yPx);
+      ctx.textAlign = 'right';
+      ctx.fillText(format(value), textRightPx, yPx);
+
+      const barLeftPx = PANEL_LEFT_PX + OVERLAY_PANEL_BAR_X_PX;
+      const barTopPx = yPx - OVERLAY_PANEL_BAR_HEIGHT_PX / 2;
+      ctx.fillStyle = OVERLAY_EFFECT_BAR_TRACK_COLOR;
+      ctx.fillRect(barLeftPx, barTopPx, OVERLAY_PANEL_BAR_WIDTH_PX, OVERLAY_PANEL_BAR_HEIGHT_PX);
+      ctx.fillStyle = OVERLAY_EFFECT_BAR_COLOR;
+      ctx.fillRect(
+        barLeftPx,
+        barTopPx,
+        OVERLAY_PANEL_BAR_WIDTH_PX * strength,
+        OVERLAY_PANEL_BAR_HEIGHT_PX,
+      );
+    });
   }
 
   /**

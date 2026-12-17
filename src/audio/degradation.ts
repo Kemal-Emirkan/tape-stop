@@ -299,6 +299,18 @@ export class DegradationChain {
   }
 
   /**
+   * Reads the current value of every effect, for the debug view; changes nothing.
+   *
+   * @returns Value per effect in config units, at the current audio context time.
+   */
+  getCurrentValues(): Record<DegradationKind, number> {
+    const nowSec = this.context.currentTime;
+    const values = { ...DEGRADATION_NEUTRAL_VALUE };
+    for (const kind of ALL_KINDS) values[kind] = this.getValue(kind, nowSec);
+    return values;
+  }
+
+  /**
    * Starts a new course of one effect from its current value and schedules it.
    *
    * @param kind - Effect to change.

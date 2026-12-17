@@ -26,9 +26,31 @@ export const TIMELINE_BEAT_LANE_TOP_PX =
 export const TIMELINE_OBSTACLE_LANE_TOP_PX =
   TIMELINE_BEAT_LANE_TOP_PX + TIMELINE_LANE_HEIGHT_PX + TIMELINE_SECTION_GAP_PX;
 
-/** Logical height of the timeline canvas; its width matches the game canvas. */
-export const TIMELINE_HEIGHT_PX =
+/** Top edge of the lane with the hits of the current run, colored by type and labeled by level. */
+export const TIMELINE_HIT_LANE_TOP_PX =
   TIMELINE_OBSTACLE_LANE_TOP_PX + TIMELINE_LANE_HEIGHT_PX + TIMELINE_SECTION_GAP_PX;
+
+/** Top edge of the row that lists the controls. */
+export const TIMELINE_CONTROLS_TOP_PX =
+  TIMELINE_HIT_LANE_TOP_PX + TIMELINE_LANE_HEIGHT_PX + TIMELINE_SECTION_GAP_PX;
+
+/** Height of the controls row; same as the legend row. */
+export const TIMELINE_CONTROLS_HEIGHT_PX = TIMELINE_LEGEND_HEIGHT_PX;
+
+/** Logical height of the timeline canvas; its width matches the game canvas. */
+export const TIMELINE_HEIGHT_PX = TIMELINE_CONTROLS_TOP_PX + TIMELINE_CONTROLS_HEIGHT_PX;
+
+/** Width of a hit marker; wider than the beat markers, there are only a few. */
+export const TIMELINE_HIT_MARKER_WIDTH_PX = 3;
+
+/** Space between a hit marker and its level text. */
+export const TIMELINE_HIT_LABEL_GAP_PX = 2;
+
+/** Color of the hit that ended the run. */
+export const TIMELINE_DEATH_COLOR = '#ffffff';
+
+/** Color of the controls text; dimmer than the legend, it is reference only. */
+export const TIMELINE_CONTROLS_TEXT_COLOR = '#a6adc8';
 
 /** Width of a beat or obstacle marker. */
 export const TIMELINE_MARKER_WIDTH_PX = 2;
@@ -135,3 +157,54 @@ export const OVERLAY_DECIMALS = 2;
 
 /** Weight of the newest frame in the smoothed FPS value (0–1). */
 export const OVERLAY_FPS_SMOOTHING = 0.1;
+
+/** Width of the punishment panel in the top right corner. */
+export const OVERLAY_PANEL_WIDTH_PX = 270;
+
+/** Height of one row in the punishment panel. */
+export const OVERLAY_PANEL_ROW_HEIGHT_PX = 16;
+
+/** Width of the strength bar of an effect. */
+export const OVERLAY_PANEL_BAR_WIDTH_PX = 60;
+
+/** Height of the strength bar of an effect. */
+export const OVERLAY_PANEL_BAR_HEIGHT_PX = 6;
+
+/** Left edge of the strength bars inside the panel, after the effect names. */
+export const OVERLAY_PANEL_BAR_X_PX = 90;
+
+/**
+ * Share of the strongest configured peak an effect must deviate from neutral to count as
+ * active; below it the glide back is inaudible.
+ */
+export const OVERLAY_EFFECT_ACTIVE_RATIO = 0.01;
+
+/** Fill of the strength bar. */
+export const OVERLAY_EFFECT_BAR_COLOR = '#f38ba8';
+
+/** Track behind the strength bar. */
+export const OVERLAY_EFFECT_BAR_TRACK_COLOR = '#45475a';
+
+/** Text color of an effect that is currently neutral. */
+export const OVERLAY_INACTIVE_TEXT_COLOR = '#7f849c';
+
+/** Actions that only exist in the debug view; kept apart from PlayerAction on purpose. */
+export type DebugAction = 'pause' | 'immortal';
+
+/**
+ * Keyboard bindings of the debug actions, as KeyboardEvent.code values.
+ * pause freezes game and music without the pause menu; immortal keeps the last life.
+ */
+export const DEBUG_KEY_BINDINGS: Readonly<Record<DebugAction, string>> = {
+  pause: 'KeyP',
+  immortal: 'KeyI',
+};
+
+/** Cursor over the timeline while seeking is possible. */
+export const TIMELINE_SEEK_CURSOR = 'pointer';
+
+/** Cursor over the timeline while seeking is locked (menu, death, win, no run). */
+export const TIMELINE_LOCKED_CURSOR = 'not-allowed';
+
+/** Keeps touch drags on the timeline from scrolling the page. */
+export const TIMELINE_TOUCH_ACTION = 'none';

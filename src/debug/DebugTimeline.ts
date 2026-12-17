@@ -16,13 +16,20 @@ import {
   TIMELINE_BACKGROUND_COLOR,
   TIMELINE_BEAT_KEPT_COLOR,
   TIMELINE_BEAT_LANE_TOP_PX,
+  TIMELINE_CONTROLS_HEIGHT_PX,
+  TIMELINE_CONTROLS_TEXT_COLOR,
+  TIMELINE_CONTROLS_TOP_PX,
   TIMELINE_CURVE_HEIGHT_PX,
   TIMELINE_CURVE_LINE_WIDTH_PX,
   TIMELINE_CURVE_TOP_PX,
+  TIMELINE_DEATH_COLOR,
   TIMELINE_FONT,
   TIMELINE_FORCED_TYPE_COLOR,
   TIMELINE_FORCED_TYPE_MARK_PX,
   TIMELINE_HEIGHT_PX,
+  TIMELINE_HIT_LABEL_GAP_PX,
+  TIMELINE_HIT_LANE_TOP_PX,
+  TIMELINE_HIT_MARKER_WIDTH_PX,
   TIMELINE_INTENSITY_COLOR,
   TIMELINE_LANE_HEIGHT_PX,
   TIMELINE_LEGEND_GAP_PX,
@@ -42,6 +49,18 @@ import {
 } from '../config/debug';
 import { OBSTACLE_TYPE_BY_BAND, QUIET_INTENSITY_THRESHOLD } from '../config/levelGenerator';
 import { STRINGS } from '../config/strings';
+import { buildControlsText } from './controlsText';
+
+/** One hit of the current run, as the timeline marks it. */
+export interface DebugHit {
+  timeSec: number;
+  type: ObstacleType;
+  /** Punishment level, 0 for the first hit; null for the hit that ended the run. */
+  levelIndex: number | null;
+}
+
+/** Height of playhead and view window: from the curves down to the end of the hit lane. */
+const MARKER_HEIGHT_PX = TIMELINE_CONTROLS_TOP_PX - TIMELINE_SECTION_GAP_PX - TIMELINE_CURVE_TOP_PX;
 
 const BANDS = Object.keys(OBSTACLE_TYPE_BY_BAND) as (keyof BandEnergy)[];
 
@@ -99,8 +118,11 @@ export class DebugTimeline {
   /** Length of the current song; 0 while no song is loaded. */
   private durationSec = 0;
 
-  /** @param canvas - Visible canvas the timeline is drawn on. */
-  constructor(canvas: HTMLCanvasElement) {
+  /** Hits of the current run, in the order they happened. */
+  private hits: DebugHit[] = [];
+
+  /** @param canvas - Visible canvas the timeline is drawn on; also the target for seeking. */
+  constructor(readonly canvas: HTMLCanvasElement) {
     canvas.width = CANVAS_WIDTH_PX;
     canvas.height = TIMELINE_HEIGHT_PX;
     const context = canvas.getContext('2d');
@@ -125,6 +147,8 @@ export class DebugTimeline {
     const ctx = this.background;
     ctx.fillStyle = TIMELINE_BACKGROUND_COLOR;
     ctx.fillRect(0, 0, CANVAS_WIDTH_PX, TIMELINE_HEIGHT_PX);
+    this.drawControls();
+    this.hits = [];
     this.durationSec = song?.analysis.durationSec ?? 0;
     if (song === null || this.durationSec === 0) return;
 
@@ -201,15 +225,16 @@ export class DebugTimeline {
     this.context.drawImage(this.backgroundCanvas, 0, 0);
     if (this.durationSec === 0) return;
 
+    this.drawHits();
+
     const viewStartPx = this.timeToX(songTimeSec - VIEW_BEFORE_SEC);
     const viewEndPx = this.timeToX(songTimeSec + VIEW_AFTER_SEC);
-    const markerHeightPx = TIMELINE_HEIGHT_PX - TIMELINE_CURVE_TOP_PX;
     this.context.fillStyle = TIMELINE_VIEW_WINDOW_COLOR;
     this.context.fillRect(
       viewStartPx,
       TIMELINE_CURVE_TOP_PX,
       viewEndPx - viewStartPx,
-      markerHeightPx,
+      MARKER_HEIGHT_PX,
     );
 
     this.context.fillStyle = TIMELINE_PLAYHEAD_COLOR;
@@ -217,7 +242,67 @@ export class DebugTimeline {
       this.timeToX(songTimeSec) - TIMELINE_PLAYHEAD_WIDTH_PX / 2,
       TIMELINE_CURVE_TOP_PX,
       TIMELINE_PLAYHEAD_WIDTH_PX,
-      markerHeightPx,
+      MARKER_HEIGHT_PX,
+    );
+  }
+
+  /**
+   * Records a hit of the current run; it stays marked until the next run starts.
+   *
+   * @param hit - Song time, obstacle type and punishment level of the hit.
+   */
+  addHit(hit: DebugHit): void {
+    this.hits.push(hit);
+  }
+
+  /** Removes all hit markers, e.g. when a new run starts. */
+  clearHits(): void {
+    this.hits = [];
+  }
+
+  /**
+   * Draws one marker per hit in the type color with the level next to it (1 for the
+   * first level); the fatal hit is white and marked with a cross. Drawn per frame,
+   * because hits come in during the run; there are only a few.
+   */
+  private drawHits(): void {
+    const ctx = this.context;
+    ctx.font = TIMELINE_FONT;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    const centerYPx = TIMELINE_HIT_LANE_TOP_PX + TIMELINE_LANE_HEIGHT_PX / 2;
+
+    for (const hit of this.hits) {
+      const xPx = this.timeToX(hit.timeSec);
+      const color = hit.levelIndex === null ? TIMELINE_DEATH_COLOR : COLOR_BY_TYPE[hit.type];
+      ctx.fillStyle = color;
+      ctx.fillRect(
+        xPx,
+        TIMELINE_HIT_LANE_TOP_PX,
+        TIMELINE_HIT_MARKER_WIDTH_PX,
+        TIMELINE_LANE_HEIGHT_PX,
+      );
+      const label =
+        hit.levelIndex === null ? STRINGS.debugHitDeath : (hit.levelIndex + 1).toString();
+      ctx.fillText(
+        label,
+        xPx + TIMELINE_HIT_MARKER_WIDTH_PX + TIMELINE_HIT_LABEL_GAP_PX,
+        centerYPx,
+      );
+    }
+  }
+
+  /** Draws the list of all controls into the bottom row of the static background. */
+  private drawControls(): void {
+    const ctx = this.background;
+    ctx.font = TIMELINE_FONT;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = TIMELINE_CONTROLS_TEXT_COLOR;
+    ctx.fillText(
+      buildControlsText(),
+      TIMELINE_SECTION_GAP_PX,
+      TIMELINE_CONTROLS_TOP_PX + TIMELINE_CONTROLS_HEIGHT_PX / 2,
     );
   }
 

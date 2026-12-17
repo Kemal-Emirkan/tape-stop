@@ -7,6 +7,9 @@ const MS_PER_SEC = 1000;
 /** Upper bound for extrapolating the audio clock past its last update; guards against audio stalls. */
 const MAX_CLOCK_EXTRAPOLATION_SEC = 0.05;
 
+/** Keeps a seek just before the end, so it never counts as the song having played to its end. */
+const SEEK_END_MARGIN_SEC = 0.01;
+
 /**
  * Playback state of the music player. "tapeStopping" while the tape stop runs down,
  * "tapeStopped" once the music stands still after it.
@@ -69,11 +72,37 @@ export class MusicPlayer {
     suspendAudio();
   }
 
-  /** Continues a paused song from where it stopped. Does nothing unless the song is paused. */
+  /**
+   * Continues a paused song from where it stopped, also after a seek during the pause.
+   * Does nothing unless the song is paused.
+   */
   resume(): void {
     if (this.currentState !== 'paused') return;
     this.currentState = 'playing';
     resumeAudio();
+    // A seek during the pause dropped the source; continue from the stored position.
+    if (this.source === null) this.startSource(this.positionSec);
+  }
+
+  /**
+   * Moves the song position. While playing, a new source starts there right away; while
+   * paused, only the position is stored and the source is created on resume, so seeking
+   * every frame during a pause stays cheap. Does nothing in any other state.
+   *
+   * @param timeSec - Target position in seconds; clamped into the song.
+   */
+  seek(timeSec: number): void {
+    if (this.currentState !== 'playing' && this.currentState !== 'paused') return;
+
+    const maxTimeSec = Math.max(0, this.getDurationSec() - SEEK_END_MARGIN_SEC);
+    const targetSec = Math.min(Math.max(timeSec, 0), maxTimeSec);
+    this.detachSource();
+
+    if (this.currentState === 'playing') {
+      this.startSource(targetSec);
+    } else {
+      this.positionSec = targetSec;
+    }
   }
 
   /**
@@ -161,8 +190,12 @@ export class MusicPlayer {
     return durationSec === 0 ? 0 : this.getSongTimeSec() / durationSec;
   }
 
-  /** Creates a new source node, connects it to the degradation chain and starts it from the beginning. */
-  private startSource(): void {
+  /**
+   * Creates a new source node, connects it to the degradation chain and starts it.
+   *
+   * @param offsetSec - Song position to start from.
+   */
+  private startSource(offsetSec = 0): void {
     if (this.context === null || this.audioBuffer === null) return;
 
     const degradation = getAudioGraph().degradation;
@@ -173,10 +206,11 @@ export class MusicPlayer {
     source.onended = () => this.handleEnded(source);
 
     const startTimeSec = this.context.currentTime;
-    this.mediaClockAtStartSec = degradation.getMediaClockSec(startTimeSec);
+    // Shifted by the offset, so getSongTimeSec continues at offsetSec.
+    this.mediaClockAtStartSec = degradation.getMediaClockSec(startTimeSec) - offsetSec;
     this.source = source;
     this.currentState = 'playing';
-    source.start(startTimeSec);
+    source.start(startTimeSec, offsetSec);
   }
 
   /**
