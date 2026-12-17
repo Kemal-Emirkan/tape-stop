@@ -87,3 +87,51 @@ export const TIMELINE_PLAYHEAD_COLOR = '#f38ba8';
 
 /** Fill of the song stretch that is currently visible in the corridor. */
 export const TIMELINE_VIEW_WINDOW_COLOR = 'rgba(255, 255, 255, 0.12)';
+
+/** Line width of the hitbox outlines and the beat lines in the corridor overlay. */
+export const OVERLAY_LINE_WIDTH_PX = 1;
+
+/** Outline of the player hitbox. */
+export const OVERLAY_PLAYER_BOX_COLOR = '#ffffff';
+
+/** Outline of the attack area. */
+export const OVERLAY_ATTACK_BOX_COLOR = '#f9e2af';
+
+/** Outline of an obstacle that has not been touched. */
+export const OVERLAY_OBSTACLE_BOX_COLOR = '#ffffff';
+
+/** Outline of an obstacle that hit the player. */
+export const OVERLAY_OBSTACLE_HIT_BOX_COLOR = '#d20f39';
+
+/** Dash and gap length of the outline of a destroyed obstacle. */
+export const OVERLAY_DESTROYED_DASH_PX = 4;
+
+/** Vertical line at the player: a beat line touching it means "press now". */
+export const OVERLAY_PRESS_LINE_COLOR = '#f38ba8';
+
+/** Opacity of the scrolling beat lines, so they stay behind the obstacles visually. */
+export const OVERLAY_BEAT_LINE_ALPHA = 0.5;
+
+/** Font of the info row and the obstacle labels. */
+export const OVERLAY_FONT = '12px monospace';
+
+/** Color of the info row and the obstacle labels. */
+export const OVERLAY_TEXT_COLOR = '#ffffff';
+
+/** Background behind the info row, so it stays readable over the corridor. */
+export const OVERLAY_TEXT_BACKGROUND_COLOR = 'rgba(0, 0, 0, 0.6)';
+
+/** Padding around the info row text. */
+export const OVERLAY_TEXT_PADDING_PX = 4;
+
+/** Height of the info row background. */
+export const OVERLAY_INFO_HEIGHT_PX = 20;
+
+/** Space between an obstacle and its label. */
+export const OVERLAY_LABEL_GAP_PX = 2;
+
+/** Decimal places of times and intensity in the overlay. */
+export const OVERLAY_DECIMALS = 2;
+
+/** Weight of the newest frame in the smoothed FPS value (0–1). */
+export const OVERLAY_FPS_SMOOTHING = 0.1;

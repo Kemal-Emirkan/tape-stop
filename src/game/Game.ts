@@ -2,7 +2,7 @@ import { CANVAS_WIDTH_PX, OBSTACLE_WIDTH_PX, SCROLL_SPEED_PX_PER_SEC } from '../
 import { KEY_BINDINGS, type PlayerAction } from '../config/keyBindings';
 import type { LevelMap, ObstacleType } from '../audio/level/types';
 import { Hud } from '../ui/Hud';
-import { rectsOverlap } from './collision';
+import { rectsOverlap, type Rect } from './collision';
 import { Corridor } from './Corridor';
 import { Obstacle } from './Obstacle';
 import { Player } from './Player';
@@ -14,6 +14,23 @@ const ACTION_BY_KEY = new Map<string, PlayerAction>(
 
 /** How long an obstacle needs to cross the canvas; obstacles are spawned this early. */
 const SPAWN_LOOKAHEAD_SEC = CANVAS_WIDTH_PX / SCROLL_SPEED_PX_PER_SEC;
+
+/** One obstacle as the debug overlay sees it. */
+export interface ObstacleDebugInfo {
+  type: ObstacleType;
+  timeSec: number;
+  rect: Rect;
+  isDestroyed: boolean;
+  hasHit: boolean;
+}
+
+/** Read-only view of the current step for the debug overlay. */
+export interface GameDebugSnapshot {
+  songTimeSec: number;
+  playerHitbox: Rect;
+  attackBox: Rect | null;
+  obstacles: readonly ObstacleDebugInfo[];
+}
 
 /**
  * Central game object: owns all game objects, handles input and
@@ -213,6 +230,26 @@ export class Game {
     }
     this.player.render();
     this.hud.render(this.player.lives, this.getProgressRatio());
+  }
+
+  /**
+   * Copies what the debug overlay draws; the game itself never reads it.
+   *
+   * @returns Song time, player boxes and active obstacles of the current step.
+   */
+  getDebugSnapshot(): GameDebugSnapshot {
+    return {
+      songTimeSec: this.songTimeSec,
+      playerHitbox: this.player.getHitbox(),
+      attackBox: this.player.getAttackBox(),
+      obstacles: this.obstacles.map((obstacle) => ({
+        type: obstacle.type,
+        timeSec: obstacle.timeSec,
+        rect: obstacle.getRect(this.songTimeSec),
+        isDestroyed: obstacle.isDestroyed,
+        hasHit: obstacle.hasHit,
+      })),
+    };
   }
 
   /** Maps key presses to game actions; held keys only trigger once. */

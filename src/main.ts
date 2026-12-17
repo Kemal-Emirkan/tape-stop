@@ -13,6 +13,7 @@ import { PauseMenu } from './ui/PauseMenu';
 import { MainMenu } from './ui/MainMenu';
 import { getAudioGraph } from './audio/audioGraph';
 import { isDebugEnabled, mountDebugTimeline } from './debug/DebugTimeline';
+import { DebugOverlay } from './debug/DebugOverlay';
 
 /** Converts requestAnimationFrame timestamps (ms) to seconds. */
 const MS_PER_SEC = 1000;
@@ -35,6 +36,7 @@ const musicPlayer = new MusicPlayer();
 
 // Only with ?debug in the URL; otherwise the page looks as before.
 const debugTimeline = isDebugEnabled() ? mountDebugTimeline() : null;
+const debugOverlay = isDebugEnabled() ? new DebugOverlay(context) : null;
 
 // Song progress at the fatal hit; shown once the death animation is over.
 let progressAtDeathRatio = 0;
@@ -107,6 +109,7 @@ const mainMenu = new MainMenu(restart);
 new MediaPicker((song) => {
   mediaState.current = song;
   debugTimeline?.setSong(song);
+  debugOverlay?.setSong(song);
   mainMenu.setStartAvailable(song !== null);
 });
 
@@ -125,6 +128,7 @@ function frame(nowMs: number): void {
     accumulatorSec -= FIXED_STEP_SEC;
   }
   game.render();
+  debugOverlay?.render(game.getDebugSnapshot(), nowSec);
   debugTimeline?.render(musicPlayer.getSongTimeSec());
   requestAnimationFrame(frame);
 }
