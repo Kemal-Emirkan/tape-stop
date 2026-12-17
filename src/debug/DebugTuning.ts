@@ -5,6 +5,7 @@ import { DEFAULT_ANALYSIS_SETTINGS, type AnalysisSettings } from '../config/anal
 import {
   ANALYSIS_SLIDERS,
   DEBUG_KEY_BINDINGS,
+  GENERATOR_PRESETS,
   GENERATOR_SLIDERS,
   PHYSICS_SLIDERS,
   type TuningSliderSpec,
@@ -37,6 +38,12 @@ const GENERATOR_LABELS: Readonly<Record<keyof LevelGeneratorSettings, string>> =
   quietIntensityThreshold: STRINGS.debugSettingQuietIntensityThreshold,
   quietBeatStride: STRINGS.debugSettingQuietBeatStride,
   beatSearchRadiusRatio: STRINGS.debugSettingBeatSearchRadiusRatio,
+};
+
+const PRESET_LABELS: Readonly<Record<keyof typeof GENERATOR_PRESETS, string>> = {
+  easy: STRINGS.debugPresetEasy,
+  medium: STRINGS.debugPresetMedium,
+  hard: STRINGS.debugPresetHard,
 };
 
 const ANALYSIS_LABELS: Readonly<Record<keyof AnalysisSettings, string>> = {
@@ -232,15 +239,17 @@ export class DebugTuning {
         this.isRegeneratePending = true;
       },
     );
+    const applyGenerator = (values: Partial<LevelGeneratorSettings>): void => {
+      this.generator = { ...DEFAULT_LEVEL_GENERATOR_SETTINGS, ...values };
+      generatorGroup.setValues(this.generator);
+      this.isRegeneratePending = true;
+    };
     addButtons(generatorGroup.section, [
-      {
-        label: STRINGS.debugTuningReset,
-        onClick: () => {
-          this.generator = { ...DEFAULT_LEVEL_GENERATOR_SETTINGS };
-          generatorGroup.setValues(this.generator);
-          this.isRegeneratePending = true;
-        },
-      },
+      ...(Object.keys(GENERATOR_PRESETS) as (keyof typeof GENERATOR_PRESETS)[]).map((preset) => ({
+        label: PRESET_LABELS[preset],
+        onClick: () => applyGenerator(GENERATOR_PRESETS[preset]),
+      })),
+      { label: STRINGS.debugTuningReset, onClick: () => applyGenerator({}) },
     ]);
 
     const physicsGroup = buildSliderGroup(

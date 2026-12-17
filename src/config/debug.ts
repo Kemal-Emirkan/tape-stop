@@ -1,7 +1,13 @@
 import type { SkipReason } from '../audio/level/types';
 import type { PhysicsSettings } from '../game/physics';
 import type { AnalysisSettings } from './analysis';
-import type { LevelGeneratorSettings } from './levelGenerator';
+import {
+  BEAT_STRIDE,
+  OBSTACLE_REACTION_MARGIN_SEC,
+  QUIET_BEAT_STRIDE,
+  QUIET_INTENSITY_THRESHOLD,
+  type LevelGeneratorSettings,
+} from './levelGenerator';
 
 /** URL query parameter that turns on the debug view, e.g. `index.html?debug`. */
 export const DEBUG_QUERY_PARAM = 'debug';
@@ -223,6 +229,36 @@ export const GENERATOR_SLIDERS: Readonly<Record<keyof LevelGeneratorSettings, Tu
   quietBeatStride: { min: 1, max: 6, step: 1 },
   // Stays below 0.5, so one onset can never match two beats.
   beatSearchRadiusRatio: { min: 0.05, max: 0.45, step: 0.01 },
+};
+
+/** Generator values that a difficulty preset sets; all other values go back to default. */
+export type GeneratorPresetValues = Pick<
+  LevelGeneratorSettings,
+  'beatStride' | 'reactionMarginSec' | 'quietIntensityThreshold' | 'quietBeatStride'
+>;
+
+/** Difficulty presets of the tuning panel, for playtesting only; medium is the default. */
+export const GENERATOR_PRESETS: Readonly<
+  Record<'easy' | 'medium' | 'hard', Readonly<GeneratorPresetValues>>
+> = {
+  easy: {
+    beatStride: 2,
+    reactionMarginSec: 0.2,
+    quietIntensityThreshold: 0.4,
+    quietBeatStride: 3,
+  },
+  medium: {
+    beatStride: BEAT_STRIDE,
+    reactionMarginSec: OBSTACLE_REACTION_MARGIN_SEC,
+    quietIntensityThreshold: QUIET_INTENSITY_THRESHOLD,
+    quietBeatStride: QUIET_BEAT_STRIDE,
+  },
+  hard: {
+    beatStride: 1,
+    reactionMarginSec: 0.05,
+    quietIntensityThreshold: 0.2,
+    quietBeatStride: 1,
+  },
 };
 
 /** Sliders of the analysis; applied with the "analyze again" button. */
