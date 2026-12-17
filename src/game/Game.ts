@@ -1,7 +1,6 @@
 import { CANVAS_WIDTH_PX, OBSTACLE_WIDTH_PX, SCROLL_SPEED_PX_PER_SEC } from '../config/constants';
 import { KEY_BINDINGS, type PlayerAction } from '../config/keyBindings';
-import type { ObstacleType } from '../audio/level/types';
-import { TEST_LEVEL, TEST_LEVEL_DURATION_SEC } from '../config/testLevel';
+import type { LevelMap, ObstacleType } from '../audio/level/types';
 import { Hud } from '../ui/Hud';
 import { rectsOverlap } from './collision';
 import { Corridor } from './Corridor';
@@ -13,7 +12,7 @@ const ACTION_BY_KEY = new Map<string, PlayerAction>(
   Object.entries(KEY_BINDINGS).map(([action, code]) => [code, action as PlayerAction]),
 );
 
-/** How long an obstacle needs to cross the canvas; the next loop is spawned this early. */
+/** How long an obstacle needs to cross the canvas; obstacles are spawned this early. */
 const SPAWN_LOOKAHEAD_SEC = CANVAS_WIDTH_PX / SCROLL_SPEED_PX_PER_SEC;
 
 /**
@@ -33,8 +32,11 @@ export class Game {
   /** Song time of the current step; obstacles and corridor are placed by it. Frozen on pause and death. */
   private songTimeSec = 0;
 
-  /** Game time at which the next repetition of the test level starts. */
-  private nextLoopStartSec = 0;
+  /** Obstacles of the current song; empty while no run is active. */
+  private level: LevelMap = [];
+
+  /** Index of the first spawn in `level` that has no Obstacle yet. */
+  private nextSpawnIndex = 0;
 
   /** Set once the dead cube has left the canvas; the run stands still from then on. */
   private isGameOver = false;
@@ -79,8 +81,11 @@ export class Game {
   /**
    * Starts a fresh run from the beginning, also from a paused or dead state.
    * Does not notify onPauseChange, the caller handles menus and music itself.
+   *
+   * @param level - Obstacles of the song that is about to play.
    */
-  start(): void {
+  start(level: LevelMap): void {
+    this.level = level;
     this.resetRun();
     this.isPaused = false;
     this.isRunning = true;
@@ -88,6 +93,7 @@ export class Game {
 
   /** Ends the current run and resets it, so the menu shows a fresh scene behind it. */
   stop(): void {
+    this.level = [];
     this.resetRun();
     this.isPaused = false;
     this.isRunning = false;
@@ -99,10 +105,10 @@ export class Game {
     this.player = new Player(this.context);
     this.obstacles = [];
     this.songTimeSec = 0;
-    this.nextLoopStartSec = 0;
+    this.nextSpawnIndex = 0;
     this.isGameOver = false;
     this.isWon = false;
-    this.spawnTestLoop();
+    this.spawnUpcoming();
   }
 
   /**
@@ -120,14 +126,14 @@ export class Game {
     this.setPaused(!this.isPaused);
   }
 
-  /** Appends one more pass of the test level, shifted to start where the last one ended. */
-  private spawnTestLoop(): void {
-    for (const spawn of TEST_LEVEL) {
-      this.obstacles.push(
-        new Obstacle(spawn.type, this.nextLoopStartSec + spawn.timeSec, this.context),
-      );
+  /** Creates an Obstacle for every spawn of the level that reaches the canvas within the lookahead. */
+  private spawnUpcoming(): void {
+    let spawn = this.level[this.nextSpawnIndex];
+    while (spawn !== undefined && spawn.timeSec <= this.songTimeSec + SPAWN_LOOKAHEAD_SEC) {
+      this.obstacles.push(new Obstacle(spawn.type, spawn.timeSec, this.context));
+      this.nextSpawnIndex++;
+      spawn = this.level[this.nextSpawnIndex];
     }
-    this.nextLoopStartSec += TEST_LEVEL_DURATION_SEC;
   }
 
   /**
@@ -148,7 +154,7 @@ export class Game {
       return;
     }
 
-    if (this.songTimeSec + SPAWN_LOOKAHEAD_SEC >= this.nextLoopStartSec) this.spawnTestLoop();
+    this.spawnUpcoming();
     // Drop obstacles that have left the canvas on the left.
     this.obstacles = this.obstacles.filter(
       (obstacle) => obstacle.getRect(this.songTimeSec).xPx + OBSTACLE_WIDTH_PX >= 0,

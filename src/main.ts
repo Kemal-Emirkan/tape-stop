@@ -74,10 +74,9 @@ const mediaState: { current: PreparedSong | null } = { current: null };
  */
 function startSong(song: PreparedSong): void {
   // TODO(#17): apply the selected preset.
-  // TODO(#10): hand song.level to game.start() once the game spawns from the level map.
   mainMenu.hide();
   pauseMenu.hide();
-  game.start();
+  game.start(song.level);
   getAudioGraph().degradation.reset();
   musicPlayer.play(song.media.audioBuffer);
 }
