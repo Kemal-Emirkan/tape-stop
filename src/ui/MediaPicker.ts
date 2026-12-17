@@ -6,6 +6,8 @@ import {
 } from '../audio/level/prepareSong';
 import { loadMediaFile, MediaLoadError, releaseCurrentMedia } from '../audio/loadMediaFile';
 import {
+  DEMO_SONG_FILE_NAME,
+  DEMO_SONG_PATH,
   DURATION_SECONDS_DIGITS,
   MAX_FILE_SIZE_MB,
   MEDIA_ACCEPT,
@@ -124,9 +126,44 @@ export class MediaPicker {
   private async handleChange(): Promise<void> {
     const file = this.input.files?.[0];
     if (file === undefined) return;
+    await this.loadFile(file, STRINGS.mediaLoading, true);
+  }
 
+  /**
+   * Loads the demo song from the site through the same path as a chosen file, so the game
+   * can start right away. Any failure is silent: the picker simply stays empty.
+   */
+  async loadDemoSong(): Promise<void> {
+    this.status.textContent = STRINGS.mediaLoadingDemo;
+    this.spinner.hidden = false;
+    this.input.disabled = true;
+
+    let file: File;
+    try {
+      const response = await fetch(DEMO_SONG_PATH);
+      if (!response.ok) throw new Error(`Demo song request failed: ${response.status}`);
+      const blob = await response.blob();
+      // No type: web servers label .ogg differently, so the extension decides as for local files.
+      file = new File([blob], DEMO_SONG_FILE_NAME);
+    } catch {
+      this.status.textContent = '';
+      this.spinner.hidden = true;
+      this.input.disabled = false;
+      return;
+    }
+    await this.loadFile(file, STRINGS.mediaLoadingDemo, false);
+  }
+
+  /**
+   * Loads and analyzes a file and reports the result to onChange.
+   *
+   * @param file - Audio or video file to load.
+   * @param loadingText - Status shown while the file is read.
+   * @param showErrors - Whether a failed load shows its reason; false keeps it silent.
+   */
+  private async loadFile(file: File, loadingText: string, showErrors: boolean): Promise<void> {
     this.error.textContent = '';
-    this.status.textContent = STRINGS.mediaLoading;
+    this.status.textContent = loadingText;
     this.spinner.hidden = false;
     this.input.disabled = true;
 
@@ -144,6 +181,7 @@ export class MediaPicker {
       this.status.textContent = '';
       releaseCurrentMedia();
       this.onChange(null);
+      if (!showErrors) return;
       if (error instanceof LevelPrepareError) {
         this.error.textContent = STRINGS.mediaErrorAnalysis;
         return;

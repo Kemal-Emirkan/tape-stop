@@ -16,6 +16,7 @@ export const STRINGS = {
   mediaPickerLabel: 'Song oder Video wählen',
   mediaPickerHint: 'Erlaubte Formate: {formats}',
   mediaLoading: 'Datei wird geladen …',
+  mediaLoadingDemo: 'Demo-Song wird geladen …',
   mediaAnalyzing: 'Song wird analysiert …',
   mediaLoaded: 'Geladen: {fileName} ({duration})',
   mediaErrorUnsupportedType: 'Dieser Dateityp wird nicht unterstützt. Erlaubt sind: {formats}.',

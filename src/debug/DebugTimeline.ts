@@ -91,6 +91,8 @@ const DEBUG_STAGE_WIDTH_CSS = `min(100vw, calc(100vh * ${CANVAS_WIDTH_PX} / ${CA
 
 /** @returns True if the page was opened with the debug query parameter. */
 export function isDebugEnabled(): boolean {
+  // The web demo never shows the debug view, even with ?debug in the URL.
+  if (__DEMO__) return false;
   return new URLSearchParams(window.location.search).has(DEBUG_QUERY_PARAM);
 }
 

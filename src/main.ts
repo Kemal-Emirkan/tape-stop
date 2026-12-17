@@ -137,7 +137,7 @@ const mainMenu = new MainMenu(restart);
 const debugLoadProgress = isDebugEnabled() ? new DebugLoadProgress() : null;
 
 // The picker passes null after a failed load, so the state never shows a stale song.
-new MediaPicker(
+const mediaPicker = new MediaPicker(
   (song) => {
     debugLoadProgress?.finish(song !== null);
     mediaState.current = song;
@@ -150,6 +150,9 @@ new MediaPicker(
   },
   debugLoadProgress === null ? undefined : (stage, ratio) => debugLoadProgress.report(stage, ratio),
 );
+
+// Starts with the demo song loaded, so there is always a song; choosing another file still works.
+void mediaPicker.loadDemoSong();
 
 let lastTimeSec = performance.now() / MS_PER_SEC;
 let accumulatorSec = 0;
