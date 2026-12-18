@@ -17,9 +17,13 @@ import { DebugOverlay } from './debug/DebugOverlay';
 import { DebugNavigation } from './debug/DebugNavigation';
 import { DebugTuning } from './debug/DebugTuning';
 import { DebugLoadProgress } from './debug/DebugLoadProgress';
+import { LANGUAGE } from './config/strings';
 
 /** Converts requestAnimationFrame timestamps (ms) to seconds. */
 const MS_PER_SEC = 1000;
+
+// index.html is written in German; the page language follows the detected one.
+document.documentElement.lang = LANGUAGE;
 
 const canvas = document.getElementById('game');
 

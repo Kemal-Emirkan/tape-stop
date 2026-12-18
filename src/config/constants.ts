@@ -124,6 +124,12 @@ export const HUD_PROGRESS_COLOR = PLAYER_COLOR;
 /** Color of the part of the song that is still ahead. */
 export const HUD_PROGRESS_TRACK_COLOR = HUD_LIFE_LOST_COLOR;
 
+/** Font of the controls line at the bottom of the canvas. */
+export const HUD_CONTROLS_FONT = '14px sans-serif';
+
+/** Color of the controls line; muted, it is reference only. */
+export const HUD_CONTROLS_COLOR = '#bac2de';
+
 /** Time the dead cube freeezes in place before it hops, like a classic plattformer death. */
 export const DEATH_PAUSE_SEC = 0.5;
 

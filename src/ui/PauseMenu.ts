@@ -1,5 +1,6 @@
 import { STARTING_LIVES } from '../config/constants';
 import { STRINGS } from '../config/strings';
+import { buildPlayerControlsText } from './controlsText';
 
 const MENU_ID = 'pause-menu';
 const TITLE_ID = 'pause-title';
@@ -7,6 +8,7 @@ const PROGRESS_ID = 'pause-progress';
 const RESUME_BUTTON_ID = 'pause-resume';
 const RESTART_BUTTON_ID = 'pause-restart';
 const MAIN_MENU_BUTTON_ID = 'pause-main-menu';
+const CONTROLS_ID = 'pause-controls';
 
 /** Converts a progress ratio (0-1) to percent. */
 const PERCENT_PER_RATIO = 100;
@@ -35,11 +37,13 @@ export class PauseMenu {
     const resumeButton = document.getElementById(RESUME_BUTTON_ID);
     const restartButton = document.getElementById(RESTART_BUTTON_ID);
     const mainMenuButton = document.getElementById(MAIN_MENU_BUTTON_ID);
+    const controls = document.getElementById(CONTROLS_ID);
 
     if (
       menu === null ||
       title === null ||
       progress === null ||
+      controls === null ||
       !(resumeButton instanceof HTMLButtonElement) ||
       !(restartButton instanceof HTMLButtonElement) ||
       !(mainMenuButton instanceof HTMLButtonElement)
@@ -55,6 +59,7 @@ export class PauseMenu {
     this.resumeButton.textContent = STRINGS.pauseResume;
     restartButton.textContent = STRINGS.pauseRestart;
     mainMenuButton.textContent = STRINGS.pauseMainMenu;
+    controls.textContent = buildPlayerControlsText();
 
     this.resumeButton.addEventListener('click', onResume);
     restartButton.addEventListener('click', onRestart);

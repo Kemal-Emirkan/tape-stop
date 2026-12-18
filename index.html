@@ -52,6 +52,12 @@
         background: #1e1e2e;
       }
 
+      .controls {
+        margin: 0;
+        font: 0.875rem sans-serif;
+        color: #a6adc8;
+      }
+
       #media-picker {
         max-width: 24rem;
         font: 0.875rem sans-serif;
@@ -181,6 +187,7 @@
         <!-- TODO(#17): preset selection and demo song. -->
         <!-- TODO(#18): settings button. -->
         <button id="main-start" hidden></button>
+        <p id="main-controls" class="controls"></p>
       </div>
       <div id="pause-menu" class="overlay" hidden>
         <h2 id="pause-title"></h2>
@@ -188,6 +195,7 @@
         <button id="pause-resume"></button>
         <button id="pause-restart"></button>
         <button id="pause-main-menu"></button>
+        <p id="pause-controls" class="controls"></p>
       </div>
     </div>
     <canvas id="debug-timeline" hidden></canvas>
