@@ -414,36 +414,45 @@ export class Game {
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
       const action = ACTION_BY_KEY.get(e.code);
-      if (!action) return;
-      if (!this.isRunning) return;
-
-      // After death or win only restart works; the end screen offers the rest.
-      if ((this.player.isDead || this.isWon) && action !== 'restart') return;
-      const isFrozen = this.isPaused || this.isDebugHeld;
-      if (isFrozen && action !== 'pause' && action !== 'restart') return;
-
-      switch (action) {
-        case 'jump':
-          this.player.jump();
-          break;
-        case 'slide':
-          this.player.slide();
-          break;
-        case 'attack':
-          this.player.attack();
-          break;
-        case 'pause':
-          this.togglePause();
-          break;
-        case 'restart':
-          this.onRestart();
-          break;
-        default: {
-          // Fails to compile if a new PlayerAction has no case above.
-          const unhandled: never = action;
-          throw new Error(`Unhandled player action: ${unhandled}`);
-        }
-      }
+      if (action) this.performAction(action);
     });
+  }
+
+  /**
+   * Carries out a player action from any input: keyboard, touch pads or gestures.
+   * Does nothing outside a run; after death or win only restart works.
+   *
+   * @param action - Action to carry out.
+   */
+  performAction(action: PlayerAction): void {
+    if (!this.isRunning) return;
+
+    // After death or win only restart works; the end screen offers the rest.
+    if ((this.player.isDead || this.isWon) && action !== 'restart') return;
+    const isFrozen = this.isPaused || this.isDebugHeld;
+    if (isFrozen && action !== 'pause' && action !== 'restart') return;
+
+    switch (action) {
+      case 'jump':
+        this.player.jump();
+        break;
+      case 'slide':
+        this.player.slide();
+        break;
+      case 'attack':
+        this.player.attack();
+        break;
+      case 'pause':
+        this.togglePause();
+        break;
+      case 'restart':
+        this.onRestart();
+        break;
+      default: {
+        // Fails to compile if a new PlayerAction has no case above.
+        const unhandled: never = action;
+        throw new Error(`Unhandled player action: ${unhandled}`);
+      }
+    }
   }
 }

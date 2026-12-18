@@ -11,6 +11,8 @@ import { Game } from './game/Game';
 import { MediaPicker } from './ui/MediaPicker';
 import { PauseMenu } from './ui/PauseMenu';
 import { MainMenu } from './ui/MainMenu';
+import { mountControlsBar } from './ui/controlsBar';
+import { TouchControls } from './ui/TouchControls';
 import { getAudioGraph } from './audio/audioGraph';
 import { isDebugEnabled, mountDebugTimeline } from './debug/DebugTimeline';
 import { DebugOverlay } from './debug/DebugOverlay';
@@ -43,6 +45,7 @@ const musicPlayer = new MusicPlayer();
 
 // Only with ?debug in the URL; otherwise the page looks as before.
 const debugTimeline = isDebugEnabled() ? mountDebugTimeline() : null;
+mountControlsBar(isDebugEnabled());
 const debugOverlay = isDebugEnabled() ? new DebugOverlay(context) : null;
 
 // Song progress at the fatal hit; shown once the death animation is over.
@@ -88,6 +91,9 @@ const game = new Game(
   (livesLeft) => pauseMenu.showWin(livesLeft),
   () => musicPlayer.getProgressRatio(),
 );
+
+// Pads and gestures for phones; they trigger the same actions as the keys.
+new TouchControls(canvas, (action) => game.performAction(action));
 
 const debugNavigation =
   debugTimeline === null ? null : new DebugNavigation(debugTimeline.canvas, game, musicPlayer);

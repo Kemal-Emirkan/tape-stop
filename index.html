@@ -19,10 +19,94 @@
         justify-content: center;
       }
 
+      :root {
+        /* Room below the game for the controls bar; the debug view sizes the stage itself. */
+        --controls-bar-height: 1.75rem;
+      }
+
       #stage {
         position: relative;
-        width: min(100vw, calc(100vh * 16 / 9));
+        width: min(100vw, calc((100vh - var(--controls-bar-height)) * 16 / 9));
         aspect-ratio: 16 / 9;
+      }
+
+      /* Controls line below the game, styled like the controls row of the debug timeline. */
+      #controls-bar {
+        margin: 0;
+        line-height: var(--controls-bar-height);
+        font: 11px monospace;
+        color: #a6adc8;
+        text-align: center;
+      }
+
+      /* Drum-machine pads for touch devices; hidden wherever a mouse is the main pointer. */
+      #touch-pads {
+        display: none;
+      }
+
+      @media (pointer: coarse) {
+        :root {
+          --controls-bar-height: 26vh;
+        }
+
+        /* Keyboard keys mean nothing on a phone; the pads take their place. */
+        #controls-bar {
+          display: none;
+        }
+
+        /* Gestures on the game must not scroll or zoom the page. */
+        #game {
+          touch-action: none;
+        }
+
+        #touch-pads {
+          display: flex;
+          gap: 0.5rem;
+          box-sizing: border-box;
+          width: min(100vw, calc((100vh - var(--controls-bar-height)) * 16 / 9));
+          height: var(--controls-bar-height);
+          padding: 0.5rem;
+        }
+      }
+
+      .touch-pad {
+        --pad-color: #585b70;
+        flex: 1;
+        border: 2px solid var(--pad-color);
+        border-radius: 12px;
+        background: #1e1e2e;
+        box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.35);
+        color: #cdd6f4;
+        font: 600 0.85rem sans-serif;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      /* Same colors as the obstacles each pad answers. */
+      .touch-pad[data-action='pause'] {
+        flex: 0.5;
+      }
+
+      .touch-pad[data-action='jump'] {
+        --pad-color: #89b4fa;
+      }
+
+      .touch-pad[data-action='slide'] {
+        --pad-color: #a6e3a1;
+      }
+
+      .touch-pad[data-action='attack'] {
+        --pad-color: #cba6f7;
+      }
+
+      .touch-pad.is-hit {
+        background: var(--pad-color);
+        box-shadow: 0 0 16px var(--pad-color);
+        color: #11111b;
       }
 
       #game {
@@ -198,6 +282,8 @@
         <p id="pause-controls" class="controls"></p>
       </div>
     </div>
+    <p id="controls-bar"></p>
+    <div id="touch-pads"></div>
     <canvas id="debug-timeline" hidden></canvas>
     <aside id="debug-tuning" hidden></aside>
     <script type="module" src="/src/main.ts"></script>
