@@ -38,6 +38,7 @@ export interface GameDebugSnapshot {
   songTimeSec: number;
   lives: number;
   isImmortal: boolean;
+  isMeasuring: boolean;
   playerHitbox: Rect;
   attackBox: Rect | null;
   obstacles: readonly ObstacleDebugInfo[];
@@ -81,8 +82,17 @@ export class Game {
    */
   private isImmortal = false;
 
+  /**
+   * Debug measure mode: no collisions at all, so no hit slows the music down while the
+   * player taps along to measure the sync. Survives restarts on purpose.
+   */
+  private isMeasuring = false;
+
   /** Player physics; the debug view can change it, otherwise it stays the configured default. */
   private physics: Readonly<PhysicsSettings> = DEFAULT_PHYSICS;
+
+  /** Debug: told about every jump, slide and attack that reaches the player; null without it. */
+  private onPlayerAction: ((action: PlayerAction) => void) | null = null;
 
   /** Action lead per obstacle type for the current physics. */
   private actionLeadSec = getActionLeadSec(DEFAULT_PHYSICS);
@@ -202,6 +212,20 @@ export class Game {
     this.isImmortal = isImmortal;
   }
 
+  /** Whether the debug measure mode is on. */
+  get measuring(): boolean {
+    return this.isMeasuring;
+  }
+
+  /**
+   * Turns the debug measure mode on or off: obstacles pass through the player without a hit.
+   *
+   * @param isMeasuring - True to ignore all collisions.
+   */
+  setMeasuring(isMeasuring: boolean): void {
+    this.isMeasuring = isMeasuring;
+  }
+
   /**
    * Whether debug pause and seeking are allowed: only in a running run, outside the
    * pause menu, and neither after death nor after a win. A seek there would have to undo
@@ -253,6 +277,16 @@ export class Game {
     this.actionLeadSec = getActionLeadSec(physics);
     this.player.setPhysics(physics);
     if (this.isRunActive) this.rebuildObstacles();
+  }
+
+  /**
+   * Debug: registers a listener for every jump, slide and attack the player performs
+   * during a run, e.g. to measure the tap offset against the beats.
+   *
+   * @param listener - Called with the action, or null to remove the listener.
+   */
+  setPlayerActionListener(listener: ((action: PlayerAction) => void) | null): void {
+    this.onPlayerAction = listener;
   }
 
   /** Whether a run is going on (also paused) and has not ended by death or win. */
@@ -338,7 +372,7 @@ export class Game {
     this.player.update(deltaSec);
 
     if (!this.player.isDead) {
-      this.checkCollisions();
+      if (!this.isMeasuring) this.checkCollisions();
     } else if (this.player.hasFallenOut) {
       this.isGameOver = true;
       this.onGameOver();
@@ -397,6 +431,7 @@ export class Game {
       songTimeSec: this.songTimeSec,
       lives: this.player.lives,
       isImmortal: this.isImmortal,
+      isMeasuring: this.isMeasuring,
       playerHitbox: this.player.getHitbox(),
       attackBox: this.player.getAttackBox(),
       obstacles: this.obstacles.map((obstacle) => ({
@@ -431,6 +466,9 @@ export class Game {
     if ((this.player.isDead || this.isWon) && action !== 'restart') return;
     const isFrozen = this.isPaused || this.isDebugHeld;
     if (isFrozen && action !== 'pause' && action !== 'restart') return;
+    if (action === 'jump' || action === 'slide' || action === 'attack') {
+      this.onPlayerAction?.(action);
+    }
 
     switch (action) {
       case 'jump':

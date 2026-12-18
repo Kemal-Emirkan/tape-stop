@@ -6,7 +6,9 @@ import { buildPlayerControlsText, controlEntriesFor } from '../ui/controlsText';
 const DEBUG_ACTION_LABEL: Readonly<Record<DebugAction, string>> = {
   pause: STRINGS.debugActionDebugPause,
   immortal: STRINGS.debugActionImmortal,
+  measure: STRINGS.debugActionMeasure,
   tuning: STRINGS.debugActionTuning,
+  log: STRINGS.debugActionLog,
 };
 
 /**

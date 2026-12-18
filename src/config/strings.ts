@@ -73,6 +73,7 @@ const STRINGS_DE = {
   debugLabelForced: '{type} {time}s erzwungen',
   debugPanelTitle: 'Strafen · Stufe {level}/{maxLevel}',
   debugImmortal: 'unsterblich',
+  debugMeasuring: 'Messmodus',
   debugEffectLowCut: 'Bass-Cut',
   debugEffectMidCut: 'Mitten-Cut',
   debugEffectHighCut: 'Höhen-Cut',
@@ -87,6 +88,8 @@ const STRINGS_DE = {
   debugControlsSeparator: '  |  ',
   debugActionDebugPause: 'Debug-Pause',
   debugActionImmortal: 'unsterblich',
+  debugActionMeasure: 'Messmodus',
+  debugActionLog: 'Log speichern',
   debugActionTuning: 'Regler',
   debugActionSeek: 'Timeline: Klick/Ziehen',
   debugTuningGenerator: 'Levelgenerator (live)',
@@ -138,6 +141,13 @@ const STRINGS_DE = {
   debugSettingJumpVelocityPxPerSec: 'Sprung-Tempo (px/s)',
   debugSettingSlideDurationSec: 'Rutschdauer (s)',
   debugSettingAttackDurationSec: 'Angriffsdauer (s)',
+  debugTuningSync: 'Sync (live)',
+  debugSettingSyncOffsetSec: 'Sync-Versatz (s)',
+  debugSyncLatency:
+    'Latenz: Basis {base} ms · Ausgabe {output} ms · Zeitstempel {timestamp} ms · Ausgleich {applied} ms',
+  debugSyncNoValue: '–',
+  debugSyncTap: 'Tap-Versatz {median} ms ({count} Taps)',
+  debugSyncNoTaps: 'Tap-Versatz: im Takt drücken',
 };
 
 /** One full set of user-facing texts; a missing or extra key fails to compile. */
@@ -202,6 +212,7 @@ const STRINGS_EN: Strings = {
   debugLabelForced: '{type} {time}s forced',
   debugPanelTitle: 'Penalties · level {level}/{maxLevel}',
   debugImmortal: 'immortal',
+  debugMeasuring: 'measure mode',
   debugEffectLowCut: 'Bass cut',
   debugEffectMidCut: 'Mid cut',
   debugEffectHighCut: 'High cut',
@@ -216,6 +227,8 @@ const STRINGS_EN: Strings = {
   debugControlsSeparator: '  |  ',
   debugActionDebugPause: 'debug pause',
   debugActionImmortal: 'immortal',
+  debugActionMeasure: 'measure mode',
+  debugActionLog: 'save log',
   debugActionTuning: 'tuning',
   debugActionSeek: 'Timeline: click/drag',
   debugTuningGenerator: 'Level generator (live)',
@@ -267,6 +280,13 @@ const STRINGS_EN: Strings = {
   debugSettingJumpVelocityPxPerSec: 'Jump velocity (px/s)',
   debugSettingSlideDurationSec: 'Slide duration (s)',
   debugSettingAttackDurationSec: 'Attack duration (s)',
+  debugTuningSync: 'Sync (live)',
+  debugSettingSyncOffsetSec: 'Sync offset (s)',
+  debugSyncLatency:
+    'Latency: base {base} ms · output {output} ms · timestamp {timestamp} ms · applied {applied} ms',
+  debugSyncNoValue: '–',
+  debugSyncTap: 'Tap offset {median} ms ({count} taps)',
+  debugSyncNoTaps: 'Tap offset: press along to the beat',
 };
 
 /** Text set per language. */

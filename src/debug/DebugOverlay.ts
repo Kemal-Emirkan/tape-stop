@@ -36,6 +36,7 @@ import {
   OVERLAY_PANEL_WIDTH_PX,
   OVERLAY_PLAYER_BOX_COLOR,
   OVERLAY_PRESS_LINE_COLOR,
+  OVERLAY_ROW_GAP_PX,
   OVERLAY_TEXT_BACKGROUND_COLOR,
   OVERLAY_TEXT_COLOR,
   OVERLAY_TEXT_PADDING_PX,
@@ -52,6 +53,40 @@ import { QUIET_INTENSITY_THRESHOLD } from '../config/levelGenerator';
 import { STRINGS } from '../config/strings';
 import type { Rect } from '../game/collision';
 import type { GameDebugSnapshot } from '../game/Game';
+import type { OutputLatencyInfo } from '../audio/MusicPlayer';
+import type { TapOffset } from './DebugTapMeter';
+
+/** What the sync row shows: audio latencies and the measured tap offset. */
+export interface SyncDebugInfo {
+  /** Latencies of the audio output, or null before the first song played. */
+  latency: OutputLatencyInfo | null;
+  /** Median offset of the recent taps, or null before the first tap. */
+  tap: TapOffset | null;
+}
+
+/** Converts seconds to milliseconds for the sync row. */
+const MS_PER_SEC = 1000;
+
+/** Top edge of the first sync row, right below the info row. */
+const SYNC_ROW_TOP_PX =
+  HUD_PROGRESS_HEIGHT_PX + HUD_MARGIN_PX + OVERLAY_INFO_HEIGHT_PX + OVERLAY_ROW_GAP_PX;
+
+/**
+ * @param valueSec - Time in seconds.
+ * @returns Whole milliseconds as text.
+ */
+function formatMs(valueSec: number): string {
+  return Math.round(valueSec * MS_PER_SEC).toString();
+}
+
+/**
+ * @param valueSec - Time in seconds.
+ * @returns Whole milliseconds as text, with a plus sign for positive values.
+ */
+function formatSignedMs(valueSec: number): string {
+  const text = formatMs(valueSec);
+  return valueSec > 0 && text !== '0' ? `+${text}` : text;
+}
 
 /** Top edge of the floor strip; beat lines end here. */
 const FLOOR_TOP_PX = CANVAS_HEIGHT_PX - FLOOR_HEIGHT_PX;
@@ -177,11 +212,13 @@ export class DebugOverlay {
    * @param snapshot - State of the current step.
    * @param nowSec - Frame timestamp in seconds, for the FPS value.
    * @param effectValues - Current value per punishment effect, or null while no run is active.
+   * @param sync - Latencies and tap offset for the sync row.
    */
   render(
     snapshot: GameDebugSnapshot,
     nowSec: number,
     effectValues: Readonly<Record<DegradationKind, number>> | null,
+    sync: SyncDebugInfo,
   ): void {
     this.updateFps(nowSec);
     const ctx = this.context;
@@ -195,6 +232,7 @@ export class DebugOverlay {
     this.strokeRect(snapshot.playerHitbox, OVERLAY_PLAYER_BOX_COLOR);
     if (snapshot.attackBox !== null) this.strokeRect(snapshot.attackBox, OVERLAY_ATTACK_BOX_COLOR);
     this.drawInfoRow(snapshot.songTimeSec);
+    this.drawSyncRow(sync);
     if (effectValues !== null) this.drawPunishmentPanel(snapshot, effectValues);
 
     ctx.restore();
@@ -204,7 +242,7 @@ export class DebugOverlay {
    * Draws the hit level and every punishment effect with its current value and a
    * strength bar in the top right, below the lives. Neutral effects are dimmed.
    *
-   * @param snapshot - State of the current step, for lives and immortality.
+   * @param snapshot - State of the current step, for lives, immortality and measure mode.
    * @param effectValues - Current value per effect.
    */
   private drawPunishmentPanel(
@@ -236,11 +274,11 @@ export class DebugOverlay {
       .replace('{maxLevel}', MAX_HIT_LEVEL.toString());
     ctx.fillStyle = OVERLAY_TEXT_COLOR;
     ctx.textAlign = 'left';
-    ctx.fillText(
-      snapshot.isImmortal ? title + STRINGS.debugInfoSeparator + STRINGS.debugImmortal : title,
-      textLeftPx,
-      rowCenterPx(0),
-    );
+    const modes = [
+      ...(snapshot.isImmortal ? [STRINGS.debugImmortal] : []),
+      ...(snapshot.isMeasuring ? [STRINGS.debugMeasuring] : []),
+    ];
+    ctx.fillText([title, ...modes].join(STRINGS.debugInfoSeparator), textLeftPx, rowCenterPx(0));
 
     EFFECT_KINDS.forEach((kind, index) => {
       const yPx = rowCenterPx(index + 1);
@@ -408,5 +446,61 @@ export class DebugOverlay {
       HUD_MARGIN_PX + OVERLAY_TEXT_PADDING_PX,
       INFO_TOP_PX + OVERLAY_INFO_HEIGHT_PX / 2,
     );
+  }
+
+  /**
+   * Draws the audio latencies and the tap offset in rows below the info row.
+   *
+   * @param sync - Latencies and tap offset.
+   */
+  private drawSyncRow(sync: SyncDebugInfo): void {
+    const parts: string[] = [];
+    const { latency, tap } = sync;
+    if (latency !== null) {
+      parts.push(
+        STRINGS.debugSyncLatency
+          .replace('{base}', formatMs(latency.baseSec))
+          .replace('{output}', formatMs(latency.outputSec))
+          .replace(
+            '{timestamp}',
+            latency.timestampSec === null
+              ? STRINGS.debugSyncNoValue
+              : formatMs(latency.timestampSec),
+          )
+          .replace('{applied}', formatMs(latency.appliedSec)),
+      );
+    }
+    parts.push(
+      tap === null
+        ? STRINGS.debugSyncNoTaps
+        : STRINGS.debugSyncTap
+            .replace('{median}', formatSignedMs(tap.medianSec))
+            .replace('{count}', tap.count.toString()),
+    );
+
+    // One row each; side by side they would run into the punishment panel.
+    parts.forEach((text, index) => {
+      this.drawTextRow(
+        text,
+        SYNC_ROW_TOP_PX + index * (OVERLAY_INFO_HEIGHT_PX + OVERLAY_ROW_GAP_PX),
+      );
+    });
+  }
+
+  /**
+   * Draws one line of text on a dark background at the left edge.
+   *
+   * @param text - Text to draw.
+   * @param topPx - Top edge of the row.
+   */
+  private drawTextRow(text: string, topPx: number): void {
+    const ctx = this.context;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    const widthPx = ctx.measureText(text).width + 2 * OVERLAY_TEXT_PADDING_PX;
+    ctx.fillStyle = OVERLAY_TEXT_BACKGROUND_COLOR;
+    ctx.fillRect(HUD_MARGIN_PX, topPx, widthPx, OVERLAY_INFO_HEIGHT_PX);
+    ctx.fillStyle = OVERLAY_TEXT_COLOR;
+    ctx.fillText(text, HUD_MARGIN_PX + OVERLAY_TEXT_PADDING_PX, topPx + OVERLAY_INFO_HEIGHT_PX / 2);
   }
 }

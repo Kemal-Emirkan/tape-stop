@@ -1,6 +1,7 @@
 import type { SkipReason } from '../audio/level/types';
 import type { PhysicsSettings } from '../game/physics';
 import type { AnalysisSettings } from './analysis';
+import type { SyncSettings } from './audio';
 import {
   BEAT_STRIDE,
   OBSTACLE_REACTION_MARGIN_SEC,
@@ -199,17 +200,20 @@ export const OVERLAY_EFFECT_BAR_TRACK_COLOR = '#45475a';
 export const OVERLAY_INACTIVE_TEXT_COLOR = '#7f849c';
 
 /** Actions that only exist in the debug view; kept apart from PlayerAction on purpose. */
-export type DebugAction = 'pause' | 'immortal' | 'tuning';
+export type DebugAction = 'pause' | 'immortal' | 'measure' | 'tuning' | 'log';
 
 /**
  * Keyboard bindings of the debug actions, as KeyboardEvent.code values.
  * pause freezes game and music without the pause menu; immortal keeps the last life;
- * tuning shows or hides the panel with the sliders.
+ * measure turns collisions off for the tap measurement; tuning shows or hides the panel
+ * with the sliders; log downloads the session log of the debug view.
  */
 export const DEBUG_KEY_BINDINGS: Readonly<Record<DebugAction, string>> = {
   pause: 'KeyP',
   immortal: 'KeyI',
+  measure: 'KeyM',
   tuning: 'KeyO',
+  log: 'KeyL',
 };
 
 /** Range and step of one slider in the tuning panel. */
@@ -292,3 +296,41 @@ export const TIMELINE_LOCKED_CURSOR = 'not-allowed';
 
 /** Keeps touch drags on the timeline from scrolling the page. */
 export const TIMELINE_TOUCH_ACTION = 'none';
+
+/**
+ * Largest distance between a key press and the closest beat that still counts for the tap
+ * offset; presses further away were not meant for a beat.
+ */
+export const TAP_MAX_OFFSET_SEC = 0.2;
+
+/** Number of recent taps the tap offset is the median of. */
+export const TAP_HISTORY_COUNT = 20;
+
+/** Sliders of the audio sync; applied live. */
+export const SYNC_SLIDERS: Readonly<Record<keyof SyncSettings, TuningSliderSpec>> = {
+  syncOffsetSec: { min: -0.2, max: 0.4, step: 0.005 },
+};
+
+/** Gap between the info row and the sync row below it. */
+export const OVERLAY_ROW_GAP_PX = 4;
+
+/** Time between two latency samples in the session log. */
+export const LOG_LATENCY_INTERVAL_SEC = 1;
+
+/** Start of the file name of a downloaded session log; the time of the download follows. */
+export const LOG_FILE_PREFIX = 'tape-stop-log-';
+
+/** File extension of a downloaded session log. */
+export const LOG_FILE_EXTENSION = '.json';
+
+/** Media type of a downloaded session log. */
+export const LOG_MIME_TYPE = 'application/json';
+
+/** Indentation of the session log JSON, so it stays readable. */
+export const LOG_JSON_INDENT = 2;
+
+/** Characters of an ISO time that are not allowed in file names on every system. */
+export const LOG_FILE_TIME_UNSAFE_CHARS = /[:.]/g;
+
+/** Replacement for those characters in the file name. */
+export const LOG_FILE_TIME_REPLACEMENT = '-';

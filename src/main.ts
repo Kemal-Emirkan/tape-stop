@@ -19,6 +19,8 @@ import { DebugOverlay } from './debug/DebugOverlay';
 import { DebugNavigation } from './debug/DebugNavigation';
 import { DebugTuning } from './debug/DebugTuning';
 import { DebugLoadProgress } from './debug/DebugLoadProgress';
+import { DebugTapMeter } from './debug/DebugTapMeter';
+import { DebugSessionLog } from './debug/DebugSessionLog';
 import { LANGUAGE } from './config/strings';
 
 /** Converts requestAnimationFrame timestamps (ms) to seconds. */
@@ -47,6 +49,8 @@ const musicPlayer = new MusicPlayer();
 const debugTimeline = isDebugEnabled() ? mountDebugTimeline() : null;
 mountControlsBar(isDebugEnabled());
 const debugOverlay = isDebugEnabled() ? new DebugOverlay(context) : null;
+const debugTapMeter = isDebugEnabled() ? new DebugTapMeter() : null;
+const debugSessionLog = isDebugEnabled() ? new DebugSessionLog() : null;
 
 // Song progress at the fatal hit; shown once the death animation is over.
 let progressAtDeathRatio = 0;
@@ -69,6 +73,7 @@ const game = new Game(
     // First hit is level 0; the hit that ends the run is handled by onDeath.
     const levelIndex = STARTING_LIVES - livesLeft - 1;
     getAudioGraph().degradation.trigger(obstacleType, levelIndex);
+    debugSessionLog?.recordHit(musicPlayer.getSongTimeSec(), obstacleType, levelIndex);
     debugTimeline?.addHit({
       timeSec: musicPlayer.getSongTimeSec(),
       type: obstacleType,
@@ -76,6 +81,7 @@ const game = new Game(
     });
   },
   (obstacleType) => {
+    debugSessionLog?.recordHit(musicPlayer.getSongTimeSec(), obstacleType, null);
     debugTimeline?.addHit({
       timeSec: musicPlayer.getSongTimeSec(),
       type: obstacleType,
@@ -92,6 +98,20 @@ const game = new Game(
   () => musicPlayer.getProgressRatio(),
 );
 
+// Every press is compared with the beats at the song time the player hears right now.
+if (isDebugEnabled()) {
+  game.setPlayerActionListener((action) => {
+    const songTimeSec = musicPlayer.getSongTimeSec();
+    debugTapMeter?.record(songTimeSec);
+    debugSessionLog?.recordPress(action, {
+      songTimeSec,
+      isMeasuring: game.measuring,
+      isImmortal: game.immortal,
+      playbackRate: getAudioGraph().degradation.getCurrentValues().playbackRate,
+    });
+  });
+}
+
 // Pads and gestures for phones; they trigger the same actions as the keys.
 new TouchControls(canvas, (action) => game.performAction(action));
 
@@ -103,12 +123,22 @@ const mediaState: { current: PreparedSong | null } = { current: null };
 
 // Tuned settings produce a new level; it replaces the stored song, so a restart keeps it.
 const debugTuning = isDebugEnabled()
-  ? new DebugTuning(game, (song, quietThreshold) => {
-      mediaState.current = song;
-      debugTimeline?.setSong(song, quietThreshold);
-      debugOverlay?.setSong(song, quietThreshold);
-      game.setLevel(song.level);
-    })
+  ? new DebugTuning(
+      game,
+      (song, quietThreshold) => {
+        mediaState.current = song;
+        debugTimeline?.setSong(song, quietThreshold);
+        debugOverlay?.setSong(song, quietThreshold);
+        debugSessionLog?.setSong(song);
+        game.setLevel(song.level);
+      },
+      (sync) => {
+        musicPlayer.setSyncOffsetSec(sync.syncOffsetSec);
+        debugSessionLog?.recordSyncChange(musicPlayer.getSongTimeSec(), sync.syncOffsetSec);
+        // Taps measured with the old offset would spoil the median.
+        debugTapMeter?.clear();
+      },
+    )
   : null;
 
 /**
@@ -124,6 +154,8 @@ function startSong(song: PreparedSong): void {
   getAudioGraph().degradation.reset();
   musicPlayer.play(song.media.audioBuffer);
   debugTimeline?.clearHits();
+  debugTapMeter?.clear();
+  debugSessionLog?.startRun(song, musicPlayer.getOutputLatencyInfo());
 }
 
 /** Starts the loaded song again from the beginning; does nothing without a song. */
@@ -154,6 +186,7 @@ const mediaPicker = new MediaPicker(
     debugTimeline?.clearHits();
     debugTimeline?.setSong(song);
     debugOverlay?.setSong(song);
+    debugTapMeter?.setSong(song);
     // Rebuilds the level with tuned settings, if any, and publishes it again.
     debugTuning?.setSong(song);
     mainMenu.setStartAvailable(song !== null);
@@ -185,9 +218,19 @@ function frame(nowMs: number): void {
     // Only during a run: in the main menu the audio graph may not exist yet.
     const effectValues =
       musicPlayer.state === 'stopped' ? null : getAudioGraph().degradation.getCurrentValues();
-    debugOverlay.render(game.getDebugSnapshot(), nowSec, effectValues);
+    debugOverlay.render(game.getDebugSnapshot(), nowSec, effectValues, {
+      latency: musicPlayer.getOutputLatencyInfo(),
+      tap: debugTapMeter?.getOffset() ?? null,
+    });
   }
   debugTimeline?.render(musicPlayer.getSongTimeSec());
+  if (musicPlayer.state === 'playing') {
+    debugSessionLog?.sampleLatency(
+      nowSec,
+      musicPlayer.getSongTimeSec(),
+      musicPlayer.getOutputLatencyInfo(),
+    );
+  }
   requestAnimationFrame(frame);
 }
 

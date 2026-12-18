@@ -2,12 +2,14 @@ import { analyzeAudioBuffer } from '../audio/analysis/analyzeAudioBuffer';
 import { generateLevel } from '../audio/level/generateLevel';
 import type { PreparedSong } from '../audio/level/prepareSong';
 import { DEFAULT_ANALYSIS_SETTINGS, type AnalysisSettings } from '../config/analysis';
+import { DEFAULT_SYNC_SETTINGS, type SyncSettings } from '../config/audio';
 import {
   ANALYSIS_SLIDERS,
   DEBUG_KEY_BINDINGS,
   GENERATOR_PRESETS,
   GENERATOR_SLIDERS,
   PHYSICS_SLIDERS,
+  SYNC_SLIDERS,
   type TuningSliderSpec,
 } from '../config/debug';
 import {
@@ -65,6 +67,10 @@ const PHYSICS_LABELS: Readonly<Record<keyof PhysicsSettings, string>> = {
   jumpVelocityPxPerSec: STRINGS.debugSettingJumpVelocityPxPerSec,
   slideDurationSec: STRINGS.debugSettingSlideDurationSec,
   attackDurationSec: STRINGS.debugSettingAttackDurationSec,
+};
+
+const SYNC_LABELS: Readonly<Record<keyof SyncSettings, string>> = {
+  syncOffsetSec: STRINGS.debugSettingSyncOffsetSec,
 };
 
 /** Handle on a built slider group, to show values set from outside (e.g. a reset). */
@@ -190,7 +196,8 @@ function addButtons(
 }
 
 /**
- * Debug panel with sliders for the level generator, the analysis and the player physics.
+ * Debug panel with sliders for the level generator, the analysis, the player physics and
+ * the audio sync. Sync values apply live and need no new level.
  * Generator and physics apply live: the level is generated again (once per frame at most)
  * and the obstacles in view are rebuilt. Analysis values apply with "analyze again", which
  * runs the worker on the loaded song. Settings stay across restarts and new songs.
@@ -219,10 +226,12 @@ export class DebugTuning {
    * @param game - Game that receives new physics.
    * @param onSongChange - Called with the song and its new level whenever the level changed,
    *   plus the quiet threshold the debug views should draw.
+   * @param onSyncChange - Called with the new sync values whenever a sync slider moved.
    */
   constructor(
     private readonly game: Game,
     private readonly onSongChange: (song: PreparedSong, quietThreshold: number) => void,
+    onSyncChange: (sync: Readonly<SyncSettings>) => void,
   ) {
     const panel = document.getElementById(PANEL_ID);
     if (panel === null) throw new Error('Debug tuning panel not found');
@@ -266,6 +275,29 @@ export class DebugTuning {
         onClick: () => {
           physicsGroup.setValues(DEFAULT_PHYSICS);
           this.applyPhysics({ ...DEFAULT_PHYSICS });
+        },
+      },
+    ]);
+
+    let sync: SyncSettings = { ...DEFAULT_SYNC_SETTINGS };
+    const syncGroup = buildSliderGroup(
+      panel,
+      STRINGS.debugTuningSync,
+      SYNC_SLIDERS,
+      SYNC_LABELS,
+      DEFAULT_SYNC_SETTINGS,
+      (key, value) => {
+        sync = { ...sync, [key]: value };
+        onSyncChange(sync);
+      },
+    );
+    addButtons(syncGroup.section, [
+      {
+        label: STRINGS.debugTuningReset,
+        onClick: () => {
+          sync = { ...DEFAULT_SYNC_SETTINGS };
+          syncGroup.setValues(sync);
+          onSyncChange(sync);
         },
       },
     ]);

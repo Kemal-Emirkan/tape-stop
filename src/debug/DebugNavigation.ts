@@ -9,7 +9,7 @@ import type { Game } from '../game/Game';
 
 /**
  * Debug navigation and debug keys: P freezes game and music without the pause menu;
- * I toggles immortality; clicking or dragging in the timeline jumps to that song position.
+ * I toggles immortality; M toggles the measure mode without collisions; clicking or dragging in the timeline jumps to that song position.
  * While dragging, the corridor follows live without sound; on release the run continues
  * there, or stays frozen if P was active.
  * Pointer events only store the target; the work happens once per frame in update().
@@ -47,12 +47,13 @@ export class DebugNavigation {
     this.applyPendingSeek();
   }
 
-  /** Toggles debug pause and immortality; ignored during a drag and where navigation is locked. */
+  /** Toggles debug pause, immortality and measure mode; ignored during a drag and where navigation is locked. */
   private listenForKey(): void {
     window.addEventListener('keydown', (e) => {
       if (e.repeat || this.isScrubbing || !this.game.canDebugNavigate()) return;
       if (e.code === DEBUG_KEY_BINDINGS.pause) this.setHeld(!this.game.debugHeld);
       else if (e.code === DEBUG_KEY_BINDINGS.immortal) this.game.setImmortal(!this.game.immortal);
+      else if (e.code === DEBUG_KEY_BINDINGS.measure) this.game.setMeasuring(!this.game.measuring);
     });
   }
 
