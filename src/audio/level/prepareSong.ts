@@ -1,6 +1,7 @@
 import { analyzeAudioBuffer } from '../analysis/analyzeAudioBuffer';
 import type { AnalysisResult, AnalysisStage } from '../analysis/types';
 import type { LoadedMedia } from '../loadMediaFile';
+import { createScrollProfile, type ScrollProfile } from '../../game/scrollProfile';
 import { generateLevel } from './generateLevel';
 import type { BeatDecision, LevelMap } from './types';
 
@@ -12,6 +13,8 @@ export interface PreparedSong {
   analysis: AnalysisResult;
   /** Generator decision per beat; only the debug view reads it. */
   decisions: readonly BeatDecision[];
+  /** Scroll speed over the song, derived from the intensity of the analysis. */
+  scrollProfile: ScrollProfile;
 }
 
 /** Steps of preparing a song, in order: the analysis steps, then level generation. */
@@ -55,5 +58,10 @@ export async function prepareSong(
   }
   onProgress?.('level', 0);
   // Outside the try: a bug in the generator must stay visible, not look like a bad song.
-  return { media, analysis, ...generateLevel(analysis) };
+  return {
+    media,
+    analysis,
+    scrollProfile: createScrollProfile(analysis.intensity, analysis.timing),
+    ...generateLevel(analysis),
+  };
 }

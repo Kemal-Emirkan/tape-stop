@@ -5,7 +5,6 @@ import {
   GRAVITY_PX_PER_SEC2,
   JUMP_VELOCITY_PX_PER_SEC,
   PLAYER_SIZE_PX,
-  SCROLL_SPEED_PX_PER_SEC,
   SLIDE_DURATION_SEC,
 } from '../config/constants';
 
@@ -41,14 +40,18 @@ export const DEFAULT_PHYSICS: Readonly<PhysicsSettings> = {
  *   before it touches the cube.
  *
  * @param physics - Player physics the lead is computed for.
+ * @param scrollSpeedPxPerSec - Scroll speed at the obstacle's beat; only the attack depends on it.
  * @returns Lead in seconds per obstacle type.
  */
-export function getActionLeadSec(physics: PhysicsSettings): Record<ObstacleType, number> {
+export function getActionLeadSec(
+  physics: PhysicsSettings,
+  scrollSpeedPxPerSec: number,
+): Record<ObstacleType, number> {
   return {
     floor: physics.jumpVelocityPxPerSec / physics.gravityPxPerSec2,
     ceiling: physics.slideDurationSec / 2,
     middle:
-      (2 * PLAYER_SIZE_PX + ATTACK_RANGE_PX) / (2 * SCROLL_SPEED_PX_PER_SEC) +
+      (2 * PLAYER_SIZE_PX + ATTACK_RANGE_PX) / (2 * scrollSpeedPxPerSec) +
       physics.attackDurationSec / 2,
   };
 }

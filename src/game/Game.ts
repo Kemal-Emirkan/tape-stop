@@ -1,7 +1,7 @@
 import {
   CANVAS_WIDTH_PX,
+  MIN_SCROLL_SPEED_PX_PER_SEC,
   OBSTACLE_WIDTH_PX,
-  SCROLL_SPEED_PX_PER_SEC,
   STARTING_LIVES,
 } from '../config/constants';
 import { KEY_BINDINGS, type PlayerAction } from '../config/keyBindings';
@@ -12,14 +12,18 @@ import { Corridor } from './Corridor';
 import { Obstacle } from './Obstacle';
 import { DEFAULT_PHYSICS, getActionLeadSec, type PhysicsSettings } from './physics';
 import { Player } from './Player';
+import { createConstantScrollProfile, type ScrollProfile } from './scrollProfile';
 
 /** Reverse lookup of KEY_BINDINGS: key code -> action. */
 const ACTION_BY_KEY = new Map<string, PlayerAction>(
   Object.entries(KEY_BINDINGS).map(([action, code]) => [code, action as PlayerAction]),
 );
 
-/** How long an obstacle needs to cross the canvas; obstacles are spawned this early. */
-const SPAWN_LOOKAHEAD_SEC = CANVAS_WIDTH_PX / SCROLL_SPEED_PX_PER_SEC;
+/**
+ * Longest time an obstacle needs to cross the canvas; obstacles are spawned this early.
+ * Computed with the lowest speed, so it holds for every scroll profile.
+ */
+const SPAWN_LOOKAHEAD_SEC = CANVAS_WIDTH_PX / MIN_SCROLL_SPEED_PX_PER_SEC;
 
 /** Lives an immortal player never drops below. */
 const IMMORTAL_MIN_LIVES = 1;
@@ -94,8 +98,8 @@ export class Game {
   /** Debug: told about every jump, slide and attack that reaches the player; null without it. */
   private onPlayerAction: ((action: PlayerAction) => void) | null = null;
 
-  /** Action lead per obstacle type for the current physics. */
-  private actionLeadSec = getActionLeadSec(DEFAULT_PHYSICS);
+  /** Scroll speed over the song; a constant one while no run is active. */
+  private scrollProfile: ScrollProfile = createConstantScrollProfile();
 
   /**
    * Creates all game objects and starts listening for keyboard input.
@@ -123,7 +127,7 @@ export class Game {
     private onWin: (livesLeft: number) => void,
     private getProgressRatio: () => number,
   ) {
-    this.corridor = new Corridor(context);
+    this.corridor = new Corridor(context, this.scrollProfile);
     this.player = new Player(context);
     this.hud = new Hud(context);
     this.obstacles = [];
@@ -138,9 +142,11 @@ export class Game {
    * Does not notify onPauseChange, the caller handles menus and music itself.
    *
    * @param level - Obstacles of the song that is about to play.
+   * @param scrollProfile - Scroll speed over that song.
    */
-  start(level: LevelMap): void {
+  start(level: LevelMap, scrollProfile: ScrollProfile): void {
     this.level = level;
+    this.scrollProfile = scrollProfile;
     this.resetRun();
     this.isPaused = false;
     this.isDebugHeld = false;
@@ -150,6 +156,7 @@ export class Game {
   /** Ends the current run and resets it, so the menu shows a fresh scene behind it. */
   stop(): void {
     this.level = [];
+    this.scrollProfile = createConstantScrollProfile();
     this.resetRun();
     this.isPaused = false;
     this.isDebugHeld = false;
@@ -158,7 +165,7 @@ export class Game {
 
   /** Puts every game object back to the start of a run. */
   private resetRun(): void {
-    this.corridor = new Corridor(this.context);
+    this.corridor = new Corridor(this.context, this.scrollProfile);
     this.player = new Player(this.context, STARTING_LIVES, this.physics);
     this.obstacles = [];
     this.songTimeSec = 0;
@@ -260,10 +267,15 @@ export class Game {
    * menu or after the end of a run only the level is stored.
    *
    * @param level - New obstacles of the current song.
+   * @param scrollProfile - Scroll speed over the song; changes when the song is analyzed again.
    */
-  setLevel(level: LevelMap): void {
+  setLevel(level: LevelMap, scrollProfile: ScrollProfile): void {
     this.level = level;
-    if (this.isRunActive) this.rebuildObstacles();
+    if (!this.isRunActive) return;
+    this.scrollProfile = scrollProfile;
+    this.corridor = new Corridor(this.context, scrollProfile);
+    this.corridor.update(this.songTimeSec);
+    this.rebuildObstacles();
   }
 
   /**
@@ -274,7 +286,6 @@ export class Game {
    */
   setPhysics(physics: Readonly<PhysicsSettings>): void {
     this.physics = physics;
-    this.actionLeadSec = getActionLeadSec(physics);
     this.player.setPhysics(physics);
     if (this.isRunActive) this.rebuildObstacles();
   }
@@ -300,8 +311,8 @@ export class Game {
    */
   private rebuildObstacles(): void {
     this.obstacles = [];
-    // One canvas width back covers every obstacle that can still be on the canvas;
-    // dropPassedObstacles removes the rest.
+    // One canvas width back at the lowest speed covers every obstacle that can still be on
+    // the canvas; dropPassedObstacles removes the rest.
     this.nextSpawnIndex = this.findFirstSpawnIndex(this.songTimeSec - SPAWN_LOOKAHEAD_SEC);
     this.spawnUpcoming();
     this.dropPassedObstacles();
@@ -336,8 +347,13 @@ export class Game {
   private spawnUpcoming(): void {
     let spawn = this.level[this.nextSpawnIndex];
     while (spawn !== undefined && spawn.timeSec <= this.songTimeSec + SPAWN_LOOKAHEAD_SEC) {
+      // The attack lead depends on the speed, so it is computed for each obstacle's beat.
+      const leadSec = getActionLeadSec(
+        this.physics,
+        this.scrollProfile.getSpeedPxPerSec(spawn.timeSec),
+      )[spawn.type];
       this.obstacles.push(
-        new Obstacle(spawn.type, spawn.timeSec, this.context, this.actionLeadSec[spawn.type]),
+        new Obstacle(spawn.type, spawn.timeSec, this.context, leadSec, this.scrollProfile),
       );
       this.nextSpawnIndex++;
       spawn = this.level[this.nextSpawnIndex];

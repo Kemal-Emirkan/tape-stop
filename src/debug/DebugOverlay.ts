@@ -1,6 +1,7 @@
 import { timeToFrameIndex } from '../audio/analysis/frameTiming';
 import type { PreparedSong } from '../audio/level/prepareSong';
 import type { BeatDecision, ObstacleType } from '../audio/level/types';
+import type { ScrollProfile } from '../game/scrollProfile';
 import {
   CANVAS_HEIGHT_PX,
   CANVAS_WIDTH_PX,
@@ -10,7 +11,6 @@ import {
   HUD_MARGIN_PX,
   HUD_PROGRESS_HEIGHT_PX,
   PLAYER_X_PX,
-  SCROLL_SPEED_PX_PER_SEC,
   STARTING_LIVES,
 } from '../config/constants';
 import {
@@ -226,7 +226,9 @@ export class DebugOverlay {
     ctx.lineWidth = OVERLAY_LINE_WIDTH_PX;
     ctx.font = OVERLAY_FONT;
 
-    if (this.song !== null) this.drawBeatLines(this.song.decisions, snapshot.songTimeSec);
+    if (this.song !== null) {
+      this.drawBeatLines(this.song.decisions, this.song.scrollProfile, snapshot.songTimeSec);
+    }
     this.drawVerticalLine(PLAYER_X_PX, OVERLAY_PRESS_LINE_COLOR);
     this.drawObstacles(snapshot);
     this.strokeRect(snapshot.playerHitbox, OVERLAY_PLAYER_BOX_COLOR);
@@ -324,13 +326,19 @@ export class DebugOverlay {
    * the key for that beat should be pressed; skipped beats keep their timeline color.
    *
    * @param decisions - Generator decisions, ascending by time.
+   * @param scrollProfile - Scroll profile of the song; lines move like the obstacles.
    * @param songTimeSec - Current song time.
    */
-  private drawBeatLines(decisions: readonly BeatDecision[], songTimeSec: number): void {
+  private drawBeatLines(
+    decisions: readonly BeatDecision[],
+    scrollProfile: ScrollProfile,
+    songTimeSec: number,
+  ): void {
     const ctx = this.context;
     ctx.globalAlpha = OVERLAY_BEAT_LINE_ALPHA;
+    const nowDistancePx = scrollProfile.getDistancePx(songTimeSec);
     for (const decision of decisions) {
-      const xPx = PLAYER_X_PX + (decision.timeSec - songTimeSec) * SCROLL_SPEED_PX_PER_SEC;
+      const xPx = PLAYER_X_PX + scrollProfile.getDistancePx(decision.timeSec) - nowDistancePx;
       if (xPx < 0) continue;
       // Decisions are sorted, so every later one is off screen too.
       if (xPx > CANVAS_WIDTH_PX) break;
@@ -396,7 +404,8 @@ export class DebugOverlay {
   }
 
   /**
-   * Draws song time, FPS, tempo, current intensity and obstacle count in the top left.
+   * Draws song time, FPS, tempo, current intensity, scroll speed and obstacle count in the
+   * top left.
    *
    * @param songTimeSec - Current song time.
    */
@@ -404,7 +413,7 @@ export class DebugOverlay {
     const parts = [STRINGS.debugInfoFps.replace('{fps}', Math.round(this.fps).toString())];
 
     if (this.song !== null) {
-      const { analysis, level } = this.song;
+      const { analysis, level, scrollProfile } = this.song;
       parts.unshift(
         STRINGS.debugInfoTime
           .replace('{time}', formatNumber(songTimeSec))
@@ -423,6 +432,12 @@ export class DebugOverlay {
         intensity < this.quietThreshold
           ? `${intensityText} ${STRINGS.debugInfoQuiet}`
           : intensityText,
+      );
+      parts.push(
+        STRINGS.debugInfoSpeed.replace(
+          '{value}',
+          Math.round(scrollProfile.getSpeedPxPerSec(songTimeSec)).toString(),
+        ),
       );
 
       const passedCount = level.filter((spawn) => spawn.timeSec <= songTimeSec).length;

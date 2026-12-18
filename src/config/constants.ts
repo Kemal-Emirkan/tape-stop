@@ -19,8 +19,25 @@ export const PLAYER_X_PX = 160;
 /** Edge length of the square player. */
 export const PLAYER_SIZE_PX = 40;
 
-/** Constant scroll speed until speed is derived from the song. */
+/** Constant scroll speed without a song, e.g. behind the main menu; a song uses its scroll profile. */
 export const SCROLL_SPEED_PX_PER_SEC = 300;
+
+/**
+ * Scroll speed at intensity 0. Lower bound from the geometry: player and obstacle are 40 px
+ * wide each, so they overlap over 80 px. Below about 130 px/s a jump can no longer clear that
+ * stretch, below about 160 px/s a slide neither. Keep it at 220 or more: there the slide, the
+ * narrowest window, still accepts presses about ±80 ms around the beat (measured).
+ */
+export const MIN_SCROLL_SPEED_PX_PER_SEC = 240;
+
+/** Scroll speed at intensity 1. */
+export const MAX_SCROLL_SPEED_PX_PER_SEC = 400;
+
+/** Radius of the moving average over the speed derived from the intensity. */
+export const SCROLL_SPEED_SMOOTHING_RADIUS_SEC = 2;
+
+/** Largest change of the scroll speed per second; a full swing min to max takes ~2.7 s. */
+export const MAX_SCROLL_ACCELERATION_PX_PER_SEC2 = 60;
 
 /** Width of a single scrolling stripe on floor and ceiling. */
 export const STRIPE_WIDTH_PX = 20;

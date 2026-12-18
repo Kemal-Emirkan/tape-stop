@@ -92,6 +92,9 @@ export const TIMELINE_TEXT_COLOR = '#cdd6f4';
 /** Color of the intensity curve. */
 export const TIMELINE_INTENSITY_COLOR = '#f9e2af';
 
+/** Color of the scroll speed curve, drawn from min (bottom) to max speed (top). */
+export const TIMELINE_SPEED_COLOR = '#89dceb';
+
 /** Color of the line at QUIET_INTENSITY_THRESHOLD. */
 export const TIMELINE_QUIET_THRESHOLD_COLOR = '#fab387';
 

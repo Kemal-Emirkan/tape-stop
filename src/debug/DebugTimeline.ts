@@ -8,8 +8,9 @@ import {
   CEILING_OBSTACLE_COLOR,
   FLOOR_OBSTACLE_COLOR,
   MIDDLE_OBSTACLE_COLOR,
+  MAX_SCROLL_SPEED_PX_PER_SEC,
+  MIN_SCROLL_SPEED_PX_PER_SEC,
   PLAYER_X_PX,
-  SCROLL_SPEED_PX_PER_SEC,
 } from '../config/constants';
 import {
   DEBUG_QUERY_PARAM,
@@ -31,6 +32,7 @@ import {
   TIMELINE_HIT_LANE_TOP_PX,
   TIMELINE_HIT_MARKER_WIDTH_PX,
   TIMELINE_INTENSITY_COLOR,
+  TIMELINE_SPEED_COLOR,
   TIMELINE_LANE_HEIGHT_PX,
   TIMELINE_LEGEND_GAP_PX,
   TIMELINE_LEGEND_HEIGHT_PX,
@@ -80,11 +82,11 @@ const LABEL_BY_BAND: Readonly<Record<keyof BandEnergy, string>> = {
 /** Bottom edge of the curve area; a value of 0 is drawn here. */
 const CURVE_BOTTOM_PX = TIMELINE_CURVE_TOP_PX + TIMELINE_CURVE_HEIGHT_PX;
 
-/** Song time the corridor shows left of the player. */
-const VIEW_BEFORE_SEC = PLAYER_X_PX / SCROLL_SPEED_PX_PER_SEC;
+/** Song time the corridor shows left of the player at most, reached at the lowest speed. */
+const VIEW_BEFORE_SEC = PLAYER_X_PX / MIN_SCROLL_SPEED_PX_PER_SEC;
 
-/** Song time the corridor shows right of the player. */
-const VIEW_AFTER_SEC = (CANVAS_WIDTH_PX - PLAYER_X_PX) / SCROLL_SPEED_PX_PER_SEC;
+/** Song time the corridor shows right of the player at most, reached at the lowest speed. */
+const VIEW_AFTER_SEC = (CANVAS_WIDTH_PX - PLAYER_X_PX) / MIN_SCROLL_SPEED_PX_PER_SEC;
 
 /** Stage width that leaves room for game and timeline in the window, same 16:9 game. */
 const DEBUG_STAGE_WIDTH_CSS = `min(100vw, calc(100vh * ${CANVAS_WIDTH_PX} / ${CANVAS_HEIGHT_PX + TIMELINE_HEIGHT_PX}))`;
@@ -155,7 +157,7 @@ export class DebugTimeline {
     this.durationSec = song?.analysis.durationSec ?? 0;
     if (song === null || this.durationSec === 0) return;
 
-    const { analysis, decisions } = song;
+    const { analysis, decisions, scrollProfile } = song;
 
     ctx.fillStyle = TIMELINE_ONSET_COLOR;
     for (const onsetSec of analysis.onsetTimesSec) {
@@ -175,6 +177,14 @@ export class DebugTimeline {
       );
     }
     this.drawCurve(analysis.intensity, analysis.timing, TIMELINE_INTENSITY_COLOR);
+    // Same frames as the intensity, scaled to the speed range, so both curves line up.
+    const speedRatios = analysis.intensity.map(
+      (_, frame) =>
+        (scrollProfile.getSpeedPxPerSec(frameToTimeSec(frame, analysis.timing)) -
+          MIN_SCROLL_SPEED_PX_PER_SEC) /
+        (MAX_SCROLL_SPEED_PX_PER_SEC - MIN_SCROLL_SPEED_PX_PER_SEC),
+    );
+    this.drawCurve(speedRatios, analysis.timing, TIMELINE_SPEED_COLOR);
 
     ctx.fillStyle = TIMELINE_QUIET_THRESHOLD_COLOR;
     ctx.fillRect(0, valueToY(quietThreshold), CANVAS_WIDTH_PX, TIMELINE_CURVE_LINE_WIDTH_PX);
@@ -351,6 +361,7 @@ export class DebugTimeline {
         LABEL_BY_BAND[band],
       ]),
       [TIMELINE_INTENSITY_COLOR, STRINGS.debugIntensity],
+      [TIMELINE_SPEED_COLOR, STRINGS.debugScrollSpeed],
       [TIMELINE_QUIET_THRESHOLD_COLOR, STRINGS.debugQuietThreshold],
       [TIMELINE_SKIP_COLOR.intro, STRINGS.debugSkipIntro],
       [TIMELINE_SKIP_COLOR.density, STRINGS.debugSkipDensity],

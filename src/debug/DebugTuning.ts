@@ -19,6 +19,7 @@ import {
 import { STRINGS } from '../config/strings';
 import type { Game } from '../game/Game';
 import { DEFAULT_PHYSICS, type PhysicsSettings } from '../game/physics';
+import { createScrollProfile } from '../game/scrollProfile';
 
 /** Element the panel is built into; see index.html. */
 const PANEL_ID = 'debug-tuning';
@@ -400,7 +401,9 @@ export class DebugTuning {
         );
       });
       if (run !== this.analysisRun || this.song === null) return;
-      this.song = { ...this.song, analysis };
+      // The scroll speed follows the new intensity curve.
+      const scrollProfile = createScrollProfile(analysis.intensity, analysis.timing);
+      this.song = { ...this.song, analysis, scrollProfile };
       this.regenerate();
     } catch (error) {
       if (run !== this.analysisRun) return;

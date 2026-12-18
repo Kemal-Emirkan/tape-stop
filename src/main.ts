@@ -130,7 +130,7 @@ const debugTuning = isDebugEnabled()
         debugTimeline?.setSong(song, quietThreshold);
         debugOverlay?.setSong(song, quietThreshold);
         debugSessionLog?.setSong(song);
-        game.setLevel(song.level);
+        game.setLevel(song.level, song.scrollProfile);
       },
       (sync) => {
         musicPlayer.setSyncOffsetSec(sync.syncOffsetSec);
@@ -150,7 +150,7 @@ function startSong(song: PreparedSong): void {
   // TODO(#17): apply the selected preset.
   mainMenu.hide();
   pauseMenu.hide();
-  game.start(song.level);
+  game.start(song.level, song.scrollProfile);
   getAudioGraph().degradation.reset();
   musicPlayer.play(song.media.audioBuffer);
   debugTimeline?.clearHits();
