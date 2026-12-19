@@ -12,10 +12,11 @@ import {
   OBSTACLE_HIT_COLOR,
   OBSTACLE_WIDTH_PX,
   PLAYER_X_PX,
-  SCROLL_SPEED_PX_PER_SEC,
 } from '../config/constants';
-import type { ObstacleType } from '../config/testLevel';
+import type { ObstacleType } from '../audio/level/types';
 import type { Rect } from './collision';
+import type { ScrollProfile } from './scrollProfile';
+import type { TimingRating } from './timingRating';
 
 /** Top edge of the floor strip. */
 const FLOOR_TOP_PX = CANVAS_HEIGHT_PX - FLOOR_HEIGHT_PX;
@@ -47,15 +48,22 @@ export class Obstacle {
   /** Already hit the player once, so it never counts twice. */
   hasHit = false;
 
+  /** Timing rating of the press meant for it; null until a press is rated against it. */
+  rating: TimingRating | null = null;
+
   /**
    * @param type - Which action the player needs.
-   * @param timeSec - Game time at which the obstacle reaches the player.
+   * @param timeSec - Song time at which the player should press the key for this obstacle.
    * @param context - 2D context of game canvas.
+   * @param leadSec - Action lead of this type for the current physics, see getActionLeadSec.
+   * @param scrollProfile - Scroll profile of the song; places the obstacle at any speed.
    */
   constructor(
     readonly type: ObstacleType,
     readonly timeSec: number,
     private context: CanvasRenderingContext2D,
+    private readonly leadSec: number,
+    private readonly scrollProfile: ScrollProfile,
   ) {}
 
   /**
@@ -67,8 +75,13 @@ export class Obstacle {
   getRect(nowSec: number): Rect {
     const shape = SHAPES[this.type];
     return {
-      // Position depends on time, not on accumulated scrolling: at timeSec it is exactly at the player.
-      xPx: PLAYER_X_PX + (this.timeSec - nowSec) * SCROLL_SPEED_PX_PER_SEC,
+      // Position depends on time, not on accumulated scrolling. It is centered on the player
+      // one action lead after timeSec, so a press exactly at timeSec clears it. The distance
+      // still to scroll comes from the profile, so this holds while the speed changes.
+      xPx:
+        PLAYER_X_PX +
+        this.scrollProfile.getDistancePx(this.timeSec + this.leadSec) -
+        this.scrollProfile.getDistancePx(nowSec),
       yPx: shape.yPx,
       widthPx: OBSTACLE_WIDTH_PX,
       heightPx: shape.heightPx,

@@ -14,14 +14,100 @@
 
       body {
         display: flex;
+        flex-direction: column;
         align-items: center;
         justify-content: center;
       }
 
+      :root {
+        /* Room below the game for the controls bar; the debug view sizes the stage itself. */
+        --controls-bar-height: 1.75rem;
+      }
+
       #stage {
         position: relative;
-        width: min(100vw, calc(100vh * 16 / 9));
+        width: min(100vw, calc((100vh - var(--controls-bar-height)) * 16 / 9));
         aspect-ratio: 16 / 9;
+      }
+
+      /* Controls line below the game, styled like the controls row of the debug timeline. */
+      #controls-bar {
+        margin: 0;
+        line-height: var(--controls-bar-height);
+        font: 11px monospace;
+        color: #a6adc8;
+        text-align: center;
+      }
+
+      /* Drum-machine pads for touch devices; hidden wherever a mouse is the main pointer. */
+      #touch-pads {
+        display: none;
+      }
+
+      @media (pointer: coarse) {
+        :root {
+          --controls-bar-height: 26vh;
+        }
+
+        /* Keyboard keys mean nothing on a phone; the pads take their place. */
+        #controls-bar,
+        .controls {
+          display: none;
+        }
+
+        /* Gestures on the game must not scroll or zoom the page. */
+        #game {
+          touch-action: none;
+        }
+
+        #touch-pads {
+          display: flex;
+          gap: 0.5rem;
+          box-sizing: border-box;
+          width: min(100vw, calc((100vh - var(--controls-bar-height)) * 16 / 9));
+          height: var(--controls-bar-height);
+          padding: 0.5rem;
+        }
+      }
+
+      .touch-pad {
+        --pad-color: #585b70;
+        flex: 1;
+        border: 2px solid var(--pad-color);
+        border-radius: 12px;
+        background: #1e1e2e;
+        box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.35);
+        color: #cdd6f4;
+        font: 600 0.85rem sans-serif;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      /* Same colors as the obstacles each pad answers. */
+      .touch-pad[data-action='pause'] {
+        flex: 0.5;
+      }
+
+      .touch-pad[data-action='jump'] {
+        --pad-color: #89b4fa;
+      }
+
+      .touch-pad[data-action='slide'] {
+        --pad-color: #a6e3a1;
+      }
+
+      .touch-pad[data-action='attack'] {
+        --pad-color: #cba6f7;
+      }
+
+      .touch-pad.is-hit {
+        background: var(--pad-color);
+        box-shadow: 0 0 16px var(--pad-color);
+        color: #11111b;
       }
 
       #game {
@@ -51,6 +137,12 @@
         background: #1e1e2e;
       }
 
+      .controls {
+        margin: 0;
+        font: 0.875rem sans-serif;
+        color: #a6adc8;
+      }
+
       #media-picker {
         max-width: 24rem;
         font: 0.875rem sans-serif;
@@ -58,6 +150,106 @@
 
       #media-error {
         color: #f38ba8;
+      }
+
+      #media-progress {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      #media-spinner {
+        width: 1rem;
+        height: 1rem;
+        flex-shrink: 0;
+        border: 2px solid #585b70;
+        border-top-color: #f38ba8;
+        border-radius: 50%;
+        animation: media-spin 0.8s linear infinite;
+      }
+
+      /* the display rule above would otherwise override the hidden attribute */
+      #media-spinner[hidden] {
+        display: none;
+      }
+
+      /* Debug list of the loading steps (only with ?debug), below the file input. */
+      #debug-load {
+        display: grid;
+        grid-template-columns: 1.25rem 1fr auto;
+        gap: 0.125rem 0.5rem;
+        margin-top: 0.75rem;
+        font: 12px monospace;
+      }
+
+      #debug-load[hidden] {
+        display: none;
+      }
+
+      #debug-load h3 {
+        grid-column: 1 / -1;
+        margin: 0;
+        font-size: 12px;
+        color: #f9e2af;
+      }
+
+      /* Debug tuning panel (only with ?debug); floats over the right edge of the window. */
+      #debug-tuning {
+        position: fixed;
+        top: 0;
+        right: 0;
+        width: 20rem;
+        max-height: 100vh;
+        overflow-y: auto;
+        box-sizing: border-box;
+        padding: 0.5rem;
+        background: rgba(17, 17, 27, 0.92);
+        color: #cdd6f4;
+        font: 12px monospace;
+        z-index: 10;
+      }
+
+      #debug-tuning[hidden] {
+        display: none;
+      }
+
+      #debug-tuning h3 {
+        margin: 0.5rem 0 0.25rem;
+        font-size: 12px;
+        color: #f9e2af;
+      }
+
+      #debug-tuning label {
+        display: grid;
+        grid-template-columns: 9rem 1fr 3.5rem;
+        align-items: center;
+        gap: 0.25rem;
+      }
+
+      #debug-tuning label.changed span,
+      #debug-tuning label.changed output {
+        color: #f38ba8;
+      }
+
+      #debug-tuning output {
+        text-align: right;
+      }
+
+      #debug-tuning .buttons {
+        display: flex;
+        gap: 0.25rem;
+        margin-top: 0.25rem;
+      }
+
+      #debug-tuning p {
+        margin: 0.25rem 0 0;
+        color: #f38ba8;
+      }
+
+      @keyframes media-spin {
+        to {
+          transform: rotate(360deg);
+        }
       }
     </style>
   </head>
@@ -70,20 +262,31 @@
           <label id="media-label" for="media-input"></label>
           <input id="media-input" type="file" />
           <div id="media-hint"></div>
-          <div id="media-status" role="status"></div>
+          <div id="media-progress">
+            <div id="media-spinner" aria-hidden="true" hidden></div>
+            <div id="media-status" role="status"></div>
+          </div>
+
           <div id="media-error" role="alert"></div>
         </div>
         <!-- TODO(#17): preset selection and demo song. -->
         <!-- TODO(#18): settings button. -->
         <button id="main-start" hidden></button>
+        <p id="main-controls" class="controls"></p>
       </div>
       <div id="pause-menu" class="overlay" hidden>
         <h2 id="pause-title"></h2>
+        <p id="pause-progress" hidden></p>
         <button id="pause-resume"></button>
         <button id="pause-restart"></button>
         <button id="pause-main-menu"></button>
+        <p id="pause-controls" class="controls"></p>
       </div>
     </div>
+    <p id="controls-bar"></p>
+    <div id="touch-pads"></div>
+    <canvas id="debug-timeline" hidden></canvas>
+    <aside id="debug-tuning" hidden></aside>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

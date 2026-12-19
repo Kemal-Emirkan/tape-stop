@@ -1,10 +1,4 @@
-import {
-  ONSET_MIN_GAP_SEC,
-  ONSET_PEAK_RADIUS_SEC,
-  ONSET_THRESHOLD_FACTOR,
-  ONSET_THRESHOLD_OFFSET,
-  ONSET_THRESHOLD_RADIUS_SEC,
-} from '../../config/analysis';
+import { DEFAULT_ANALYSIS_SETTINGS, type AnalysisSettings } from '../../config/analysis';
 import { frameToTimeSec } from './frameTiming';
 import { movingAverage } from './smoothing';
 import type { FrameTiming } from './types';
@@ -34,23 +28,32 @@ function isLocalMaximum(values: Float32Array, index: number, radiusFrames: numbe
  *
  * @param spectralFlux - Flux per frame, normalized to 0–1.
  * @param timing - Frame timing of the analysis.
- * @returns Onset times in seconds, ascending, at least ONSET_MIN_GAP_SEC apart.
+ * @param settings - Threshold, peak and gap values; the debug view passes tuned ones.
+ * @returns Onset times in seconds, ascending, at least onsetMinGapSec apart.
  */
-export function detectOnsets(spectralFlux: Float32Array, timing: FrameTiming): number[] {
-  const thresholdRadiusFrames = Math.round(ONSET_THRESHOLD_RADIUS_SEC / timing.frameHopSec);
-  const peakRadiusFrames = Math.max(1, Math.round(ONSET_PEAK_RADIUS_SEC / timing.frameHopSec));
+export function detectOnsets(
+  spectralFlux: Float32Array,
+  timing: FrameTiming,
+  settings: Readonly<AnalysisSettings> = DEFAULT_ANALYSIS_SETTINGS,
+): number[] {
+  const thresholdRadiusFrames = Math.round(settings.onsetThresholdRadiusSec / timing.frameHopSec);
+  const peakRadiusFrames = Math.max(
+    1,
+    Math.round(settings.onsetPeakRadiusSec / timing.frameHopSec),
+  );
   const localMean = movingAverage(spectralFlux, thresholdRadiusFrames);
 
   const onsetTimesSec: number[] = [];
   let lastOnsetSec = -Infinity;
 
   for (let frame = 0; frame < spectralFlux.length; frame++) {
-    const threshold = (localMean[frame] ?? 0) * ONSET_THRESHOLD_FACTOR + ONSET_THRESHOLD_OFFSET;
+    const threshold =
+      (localMean[frame] ?? 0) * settings.onsetThresholdFactor + settings.onsetThresholdOffset;
     if ((spectralFlux[frame] ?? 0) <= threshold) continue;
     if (!isLocalMaximum(spectralFlux, frame, peakRadiusFrames)) continue;
 
     const timeSec = frameToTimeSec(frame, timing);
-    if (timeSec - lastOnsetSec < ONSET_MIN_GAP_SEC) continue;
+    if (timeSec - lastOnsetSec < settings.onsetMinGapSec) continue;
 
     onsetTimesSec.push(timeSec);
     lastOnsetSec = timeSec;

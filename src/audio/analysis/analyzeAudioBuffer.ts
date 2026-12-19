@@ -1,4 +1,10 @@
-import type { AnalysisInput, AnalysisResponse, AnalysisResult } from './types';
+import { DEFAULT_ANALYSIS_SETTINGS, type AnalysisSettings } from '../../config/analysis';
+import type {
+  AnalysisInput,
+  AnalysisProgressHandler,
+  AnalysisResult,
+  AnalysisWorkerMessage,
+} from './types';
 
 /**
  * Averages all channels of a buffer into one new mono array.
@@ -22,18 +28,27 @@ export function mixToMono(buffer: AudioBuffer): Float32Array {
  * Runs the analysis in a Web Worker. The samples are transferred, not copied,
  * so `input.samples` is unusable for the caller afterwards.
  *
- * @param input - Mono samples and their sample rate.
+ * @param input - Mono samples, their sample rate and the analysis values.
+ * @param onProgress - Optional; receives the progress reports of the worker.
  * @returns The analysis result.
  * @throws {Error} If the worker fails or reports an error.
  */
-export function analyzeInWorker(input: AnalysisInput): Promise<AnalysisResult> {
+export function analyzeInWorker(
+  input: AnalysisInput,
+  onProgress?: AnalysisProgressHandler,
+): Promise<AnalysisResult> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./analysis.worker.ts', import.meta.url), { type: 'module' });
 
-    worker.addEventListener('message', (event: MessageEvent<AnalysisResponse>) => {
+    worker.addEventListener('message', (event: MessageEvent<AnalysisWorkerMessage>) => {
+      const message = event.data;
+      if (message.kind === 'progress') {
+        onProgress?.(message.stage, message.ratio);
+        return;
+      }
       worker.terminate();
-      if (event.data.isOk) resolve(event.data.result);
-      else reject(new Error(`Audio analysis failed: ${event.data.message}`));
+      if (message.response.isOk) resolve(message.response.result);
+      else reject(new Error(`Audio analysis failed: ${message.response.message}`));
     });
     worker.addEventListener('error', (event) => {
       worker.terminate();
@@ -48,9 +63,24 @@ export function analyzeInWorker(input: AnalysisInput): Promise<AnalysisResult> {
  * Analyzes a decoded song in a worker. This is the entry point for the rest of the game.
  *
  * @param buffer - Decoded audio, for example from loadMediaFile.
+ * @param settings - Analysis values; the debug view passes tuned ones.
+ * @param onProgress - Optional; told about mixing on the main thread and every worker step.
  * @returns The analysis result.
  * @throws {Error} If the analysis fails.
  */
-export function analyzeAudioBuffer(buffer: AudioBuffer): Promise<AnalysisResult> {
-  return analyzeInWorker({ samples: mixToMono(buffer), sampleRateHz: buffer.sampleRate });
+export function analyzeAudioBuffer(
+  buffer: AudioBuffer,
+  settings: Readonly<AnalysisSettings> = DEFAULT_ANALYSIS_SETTINGS,
+  onProgress?: AnalysisProgressHandler,
+): Promise<AnalysisResult> {
+  onProgress?.('mixing', 0);
+  return analyzeInWorker(
+    {
+      samples: mixToMono(buffer),
+      sampleRateHz: buffer.sampleRate,
+      // A plain copy, so the message never carries a frozen or shared object.
+      settings: { ...settings },
+    },
+    onProgress,
+  );
 }

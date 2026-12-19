@@ -6,12 +6,13 @@ import {
   type VolumeGroup,
 } from '../config/audio';
 import { getAudioContext } from './audioContext';
+import { DegradationChain } from './degradation';
 
 /**
  * Gain nodes of the audio graph, as in the briefing:
  * music gain -> master gain -> output and sfx gain -> master gain -> output.
  * The music gain and the sfx gain are the inputs for music and sound effects.
- * The degradation chain (lowpass, wave shaper) will later sit in front of the music gain.
+ * The degradation chain sits in front of the music gain; the music source connects to its input.
  */
 export interface AudioGraph {
   /** Gain node of the Music group; the music source connects to it. */
@@ -20,6 +21,8 @@ export interface AudioGraph {
   sfxGain: GainNode;
   /** Gain node all groups run through before the output. */
   masterGain: GainNode;
+  /** Effect chain that degrades the music after a hit; flows into the music gain. */
+  degradation: DegradationChain;
 }
 
 /** Latest requested volume per group; also used to set up the graph when it is created. */
@@ -76,6 +79,7 @@ export function getAudioGraph(): AudioGraph {
   const masterGain = context.createGain();
   const musicGain = context.createGain();
   const sfxGain = context.createGain();
+  const degradation = new DegradationChain(context, musicGain);
 
   masterGain.gain.value = targetVolumeRatios.master;
   musicGain.gain.value = targetVolumeRatios.music;
@@ -85,7 +89,7 @@ export function getAudioGraph(): AudioGraph {
   sfxGain.connect(masterGain);
   masterGain.connect(context.destination);
 
-  sharedGraph = { musicGain, sfxGain, masterGain };
+  sharedGraph = { musicGain, sfxGain, masterGain, degradation };
   return sharedGraph;
 }
 

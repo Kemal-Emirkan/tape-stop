@@ -1,6 +1,7 @@
 import {
   ANALYSIS_FRAME_SIZE_SAMPLES,
   ANALYSIS_HOP_SIZE_SAMPLES,
+  ANALYSIS_PROGRESS_STEP_RATIO,
   BASS_BAND_MAX_HZ,
   MID_BAND_MAX_HZ,
   SPECTRUM_LOG_COMPRESSION,
@@ -51,10 +52,17 @@ function createHannWindow(size: number): Float32Array {
  *
  * @param samples - Mono samples.
  * @param sampleRateHz - Sample rate in Hz.
+ * @param onProgress - Optional; receives the share of frames done, about every
+ *   ANALYSIS_PROGRESS_STEP_RATIO of the song.
  * @returns Feature arrays with one value per frame.
  */
-export function extractFrameFeatures(samples: Float32Array, sampleRateHz: number): FrameFeatures {
+export function extractFrameFeatures(
+  samples: Float32Array,
+  sampleRateHz: number,
+  onProgress?: (ratio: number) => void,
+): FrameFeatures {
   const frameCount = getFrameCount(samples.length);
+  const framesPerReport = Math.max(1, Math.ceil(frameCount * ANALYSIS_PROGRESS_STEP_RATIO));
   const binCount = ANALYSIS_FRAME_SIZE_SAMPLES / 2;
   const binWidthHz = sampleRateHz / ANALYSIS_FRAME_SIZE_SAMPLES;
   const bassMaxBin = Math.min(binCount, Math.round(BASS_BAND_MAX_HZ / binWidthHz));
@@ -77,6 +85,8 @@ export function extractFrameFeatures(samples: Float32Array, sampleRateHz: number
   };
 
   for (let frame = 0; frame < frameCount; frame++) {
+    // Hot loop: one modulo per frame, a report only every framesPerReport frames.
+    if (onProgress !== undefined && frame % framesPerReport === 0) onProgress(frame / frameCount);
     const start = frame * ANALYSIS_HOP_SIZE_SAMPLES;
     let sumOfSquares = 0;
     for (let i = 0; i < ANALYSIS_FRAME_SIZE_SAMPLES; i++) {

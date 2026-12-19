@@ -5,6 +5,9 @@ import {
   HUD_LIFE_LOST_COLOR,
   HUD_LIFE_SIZE_PX,
   HUD_MARGIN_PX,
+  HUD_PROGRESS_COLOR,
+  HUD_PROGRESS_HEIGHT_PX,
+  HUD_PROGRESS_TRACK_COLOR,
   STARTING_LIVES,
 } from '../config/constants';
 
@@ -21,11 +24,18 @@ export class Hud {
   constructor(private context: CanvasRenderingContext2D) {}
 
   /**
- * Draws one icon per starting life; lost lives stay visible in a muted color.
- *
- * @param livesLeft - Lives the player still has.
- */
-  render(livesLeft: number): void {
+   * Draws the song progress bar and one icon per starting life; lost lives stay
+   * visible in a muted color.
+   *
+   * @param livesLeft - Lives the player still has.
+   * @param progressRatio - Played share of the song, 0–1.
+   */
+  render(livesLeft: number, progressRatio: number): void {
+    this.context.fillStyle = HUD_PROGRESS_TRACK_COLOR;
+    this.context.fillRect(0, 0, CANVAS_WIDTH_PX, HUD_PROGRESS_HEIGHT_PX);
+    this.context.fillStyle = HUD_PROGRESS_COLOR;
+    this.context.fillRect(0, 0, CANVAS_WIDTH_PX * progressRatio, HUD_PROGRESS_HEIGHT_PX);
+
     for (let i = 0; i < STARTING_LIVES; i++) {
       this.context.fillStyle = i < livesLeft ? HUD_LIFE_COLOR : HUD_LIFE_LOST_COLOR;
       const xPx = LIVES_ROW_X_PX + i * (HUD_LIFE_SIZE_PX + HUD_LIFE_GAP_PX);

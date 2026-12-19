@@ -32,6 +32,12 @@ export const MEDIA_FORMATS_TEXT = [...AUDIO_EXTENSIONS, ...VIDEO_EXTENSIONS]
   .map((extension) => extension.slice(1).toUpperCase())
   .join(', ');
 
+/** Path of the demo song loaded at start; relative to the page, from public/. */
+export const DEMO_SONG_PATH = 'songs/tape-stop-demo.ogg';
+
+/** File name the demo song is loaded and shown under. */
+export const DEMO_SONG_FILE_NAME = 'tape-stop-demo.ogg';
+
 /** Seconds per minute, used to show durations as minutes and seconds. */
 export const SECONDS_PER_MINUTE = 60;
 
