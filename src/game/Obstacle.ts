@@ -16,6 +16,7 @@ import {
 import type { ObstacleType } from '../audio/level/types';
 import type { Rect } from './collision';
 import type { ScrollProfile } from './scrollProfile';
+import type { TimingRating } from './timingRating';
 
 /** Top edge of the floor strip. */
 const FLOOR_TOP_PX = CANVAS_HEIGHT_PX - FLOOR_HEIGHT_PX;
@@ -46,6 +47,9 @@ export class Obstacle {
 
   /** Already hit the player once, so it never counts twice. */
   hasHit = false;
+
+  /** Timing rating of the press meant for it; null until a press is rated against it. */
+  rating: TimingRating | null = null;
 
   /**
    * @param type - Which action the player needs.

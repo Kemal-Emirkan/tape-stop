@@ -111,6 +111,39 @@ export const MIDDLE_OBSTACLE_COLOR = '#cba6f7';
 /** Fill color of an obstacle after it hit the player. */
 export const OBSTACLE_HIT_COLOR = '#d20f39';
 
+/** Largest distance between press and beat that is still rated perfect. */
+export const RATING_PERFECT_SEC = 0.04;
+
+/**
+ * Largest distance between press and beat that is still rated good; about the narrowest press
+ * window in play (slide at the lowest scroll speed). Further away is missed.
+ */
+export const RATING_GOOD_SEC = 0.09;
+
+/** Presses further than this from every unrated obstacle get no rating at all. */
+export const RATING_SEARCH_RADIUS_SEC = 0.25;
+
+/** How long a rating stays visible; it fades out and rises meanwhile. */
+export const RATING_DISPLAY_SEC = 0.5;
+
+/** Distance the rating text rises while it fades out. */
+export const RATING_RISE_PX = 20;
+
+/** Baseline of the rating text when it appears; above the jump peak, so the cube never covers it. */
+export const RATING_TEXT_Y_PX = 240;
+
+/** Font of the rating text. */
+export const RATING_FONT = 'bold 22px sans-serif';
+
+/** Text color of a perfect rating. */
+export const RATING_PERFECT_COLOR = '#f9e2af';
+
+/** Text color of a good rating. */
+export const RATING_GOOD_COLOR = '#a6e3a1';
+
+/** Text color of a missed rating. */
+export const RATING_MISSED_COLOR = '#eba0ac';
+
 /** Height of the tucked cube while in the air; shrinks from the bottom. */
 export const JUMP_HEIGHT_PX = 20;
 
