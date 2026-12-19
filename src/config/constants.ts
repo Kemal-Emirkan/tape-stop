@@ -26,7 +26,8 @@ export const SCROLL_SPEED_PX_PER_SEC = 300;
  * Scroll speed at intensity 0. Lower bound from the geometry: player and obstacle are 40 px
  * wide each, so they overlap over 80 px. Below about 130 px/s a jump can no longer clear that
  * stretch, below about 160 px/s a slide neither. Keep it at 220 or more: there the slide, the
- * narrowest window, still accepts presses about ±80 ms around the beat (measured).
+ * narrowest window, still accepts presses about ±76 ms around the beat; at 240 about ±91 ms
+ * (measured over random phases between beat and simulation step; all windows are centered).
  */
 export const MIN_SCROLL_SPEED_PX_PER_SEC = 240;
 
@@ -56,6 +57,13 @@ export const FIXED_STEP_SEC = 1 / 60;
 
 /** Upper bound for elapsed time per frame, prevents a spiral of death after tab switches. */
 export const MAX_FRAME_TIME_SEC = 0.25;
+
+/**
+ * Largest delay between an input event's timestamp and its handler that is taken at face
+ * value. Longer or negative delays come from coarsened timers (e.g. Firefox with
+ * resistFingerprinting); the press then counts at the handler.
+ */
+export const MAX_INPUT_LAG_SEC = 0.1;
 
 /** Fill color of the player cube. */
 export const PLAYER_COLOR = '#f38ba8';

@@ -19,6 +19,9 @@ import { DEFAULT_PHYSICS, type PhysicsSettings } from './physics';
 /** Top edge of the player while standing on the floor. */
 const PLAYER_GROUND_Y_PX = CANVAS_HEIGHT_PX - FLOOR_HEIGHT_PX - PLAYER_SIZE_PX;
 
+/** Factor of the gravity term in s = v * t + ½ * g * t². */
+const HALF = 0.5;
+
 /**
  * Player cube. It always stays at the same x position; the world
  * moves towards it instead.
@@ -96,11 +99,18 @@ export class Player {
     return this.yPx >= PLAYER_GROUND_Y_PX;
   }
 
-  /** Starts a jump; ignored while already in the air (no double jump). */
-  jump(): void {
+  /**
+   * Starts a jump; ignored while already in the air (no double jump).
+   *
+   * @param ageSec - How long ago the key was pressed; the jump is advanced by that much, so
+   *   it moves as if it had started on the press and not on the step that handles it.
+   */
+  jump(ageSec = 0): void {
     if (!this.isOnGround) return;
     this.slideTimeLeftSec = 0;
     this.velocityYPxPerSec = -this.physics.jumpVelocityPxPerSec;
+    // Without an age the cube still stands on the floor, where the landing snap would undo the jump.
+    if (ageSec > 0) this.moveAirborne(ageSec);
   }
 
   /** Whether the cube is currently flattened. */
@@ -108,10 +118,14 @@ export class Player {
     return this.slideTimeLeftSec > 0;
   }
 
-  /** Starts a slide; only possible on the floor. */
-  slide(): void {
+  /**
+   * Starts a slide; only possible on the floor.
+   *
+   * @param ageSec - How long ago the key was pressed; that much of the slide is already used up.
+   */
+  slide(ageSec = 0): void {
     if (!this.isOnGround) return;
-    this.slideTimeLeftSec = this.physics.slideDurationSec;
+    this.slideTimeLeftSec = Math.max(0, this.physics.slideDurationSec - ageSec);
   }
 
   /** Whether the attack is currently active. */
@@ -119,9 +133,13 @@ export class Player {
     return this.attackTimeLeftSec > 0;
   }
 
-  /** Starts an attack; works on the floor and in the air. */
-  attack(): void {
-    this.attackTimeLeftSec = this.physics.attackDurationSec;
+  /**
+   * Starts an attack; works on the floor and in the air.
+   *
+   * @param ageSec - How long ago the key was pressed; that much of the attack is already used up.
+   */
+  attack(ageSec = 0): void {
+    this.attackTimeLeftSec = Math.max(0, this.physics.attackDurationSec - ageSec);
   }
 
   /**
@@ -138,15 +156,34 @@ export class Player {
     this.attackTimeLeftSec = Math.max(0, this.attackTimeLeftSec - deltaSec);
 
     if (this.isOnGround && this.velocityYPxPerSec >= 0) return;
+    this.moveAirborne(deltaSec);
+  }
 
-    this.velocityYPxPerSec += this.physics.gravityPxPerSec2 * deltaSec;
-    this.yPx += this.velocityYPxPerSec * deltaSec;
-
+  /**
+   * Moves the cube under gravity and lands it on the floor.
+   *
+   * @param deltaSec - Time to move by.
+   */
+  private moveAirborne(deltaSec: number): void {
+    this.integrateGravity(deltaSec);
     // Snap to the floor so the cube never sinks into it after landing.
     if (this.yPx >= PLAYER_GROUND_Y_PX) {
       this.yPx = PLAYER_GROUND_Y_PX;
       this.velocityYPxPerSec = 0;
     }
+  }
+
+  /**
+   * Exact motion under constant gravity: position first with the old speed plus the
+   * gravity term, then the speed. Unlike an Euler step this puts the jump peak exactly at
+   * v / g and at v² / (2 * g), which the obstacle lead relies on.
+   *
+   * @param deltaSec - Time to move by.
+   */
+  private integrateGravity(deltaSec: number): void {
+    const gravityPxPerSec2 = this.physics.gravityPxPerSec2;
+    this.yPx += this.velocityYPxPerSec * deltaSec + HALF * gravityPxPerSec2 * deltaSec * deltaSec;
+    this.velocityYPxPerSec += gravityPxPerSec2 * deltaSec;
   }
 
   /**
@@ -159,8 +196,7 @@ export class Player {
       this.deathPauseLeftSec = Math.max(0, this.deathPauseLeftSec - deltaSec);
       return;
     }
-    this.velocityYPxPerSec += this.physics.gravityPxPerSec2 * deltaSec;
-    this.yPx += this.velocityYPxPerSec * deltaSec;
+    this.integrateGravity(deltaSec);
   }
 
   /**

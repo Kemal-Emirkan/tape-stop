@@ -2,6 +2,7 @@ import type { ObstacleType } from '../audio/level/types';
 import {
   ATTACK_DURATION_SEC,
   ATTACK_RANGE_PX,
+  FIXED_STEP_SEC,
   GRAVITY_PX_PER_SEC2,
   JUMP_VELOCITY_PX_PER_SEC,
   PLAYER_SIZE_PX,
@@ -37,7 +38,11 @@ export const DEFAULT_PHYSICS: Readonly<PhysicsSettings> = {
  * - floor: the cube is at the top of its jump (v / g).
  * - ceiling: the cube is halfway through its slide.
  * - middle: middle of the press window in which the attack destroys the target
- *   before it touches the cube.
+ *   before it touches the cube, minus half a simulation step. Both edges of that window
+ *   are only noticed on the next step: the last chance of the attack to reach the target
+ *   (early edge) and the body contact (late edge). Unlike jump and slide, where both edges
+ *   are body contacts, this moves the whole window half a step later, which the shift
+ *   cancels.
  *
  * @param physics - Player physics the lead is computed for.
  * @param scrollSpeedPxPerSec - Scroll speed at the obstacle's beat; only the attack depends on it.
@@ -52,7 +57,8 @@ export function getActionLeadSec(
     ceiling: physics.slideDurationSec / 2,
     middle:
       (2 * PLAYER_SIZE_PX + ATTACK_RANGE_PX) / (2 * scrollSpeedPxPerSec) +
-      physics.attackDurationSec / 2,
+      physics.attackDurationSec / 2 -
+      FIXED_STEP_SEC / 2,
   };
 }
 
