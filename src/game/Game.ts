@@ -16,6 +16,7 @@ import { Obstacle } from './Obstacle';
 import { DEFAULT_PHYSICS, getActionLeadSec, type PhysicsSettings } from './physics';
 import { Player } from './Player';
 import { createConstantScrollProfile, type ScrollProfile } from './scrollProfile';
+import { isShownRating, ratePress, renderRating, type ShownRating } from './timingRating';
 
 /** Reverse lookup of KEY_BINDINGS: key code -> action. */
 const ACTION_BY_KEY = new Map<string, PlayerAction>(
@@ -120,6 +121,9 @@ export class Game {
   /** Scroll speed over the song; a constant one while no run is active. */
   private scrollProfile: ScrollProfile = createConstantScrollProfile();
 
+  /** Latest timing rating, shown above the player until it has faded out. */
+  private shownRating: ShownRating | null = null;
+
   /**
    * Creates all game objects and starts listening for keyboard input.
    *
@@ -188,6 +192,7 @@ export class Game {
     this.player = new Player(this.context, STARTING_LIVES, this.physics);
     this.obstacles = [];
     this.pendingPresses = [];
+    this.shownRating = null;
     this.songTimeSec = 0;
     this.nextSpawnIndex = 0;
     this.isGameOver = false;
@@ -278,6 +283,7 @@ export class Game {
     this.songTimeSec = timeSec;
     this.player = new Player(this.context, this.player.lives, this.physics);
     this.pendingPresses = [];
+    this.shownRating = null;
     this.corridor.update(this.songTimeSec);
     this.rebuildObstacles();
   }
@@ -496,6 +502,18 @@ export class Game {
     }
   }
 
+  /**
+   * Rates a press against the beat of the obstacle it was meant for and shows the result.
+   * Feedback only: hits are still decided by the collisions alone.
+   *
+   * @param action - Jump, slide or attack that was pressed.
+   * @param pressTimeSec - Song time of the press, as the physics times it.
+   */
+  private rateTiming(action: TimedAction, pressTimeSec: number): void {
+    const rating = ratePress(this.obstacles, action, pressTimeSec);
+    if (rating !== null && isShownRating(rating)) this.shownRating = { rating, pressTimeSec };
+  }
+
   /** Draws the current game state; later objects are drawn on top. */
   render(): void {
     const { width, height } = this.context.canvas;
@@ -506,6 +524,7 @@ export class Game {
       if (!obstacle.isDestroyed) obstacle.render(this.songTimeSec);
     }
     this.player.render();
+    renderRating(this.context, this.shownRating, this.songTimeSec);
     this.hud.render(this.player.lives, this.getProgressRatio());
   }
 
@@ -564,6 +583,7 @@ export class Game {
         const pressTimeSec = this.getPressTimeSec(eventTimeStampMs);
         this.pendingPresses.push({ action, pressTimeSec });
         this.onPlayerAction?.(action, pressTimeSec);
+        this.rateTiming(action, pressTimeSec);
         break;
       }
       case 'pause':
