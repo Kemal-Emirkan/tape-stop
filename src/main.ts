@@ -98,13 +98,12 @@ const game = new Game(
   () => musicPlayer.getProgressRatio(),
 );
 
-// Every press is compared with the beats at the song time the player hears right now.
+// Every press is compared with the beats at the song time it was pressed, as the game times it.
 if (isDebugEnabled()) {
-  game.setPlayerActionListener((action) => {
-    const songTimeSec = musicPlayer.getSongTimeSec();
-    debugTapMeter?.record(songTimeSec);
+  game.setPlayerActionListener((action, pressTimeSec) => {
+    debugTapMeter?.record(pressTimeSec);
     debugSessionLog?.recordPress(action, {
-      songTimeSec,
+      songTimeSec: pressTimeSec,
       isMeasuring: game.measuring,
       isImmortal: game.immortal,
       playbackRate: getAudioGraph().degradation.getCurrentValues().playbackRate,
@@ -113,7 +112,9 @@ if (isDebugEnabled()) {
 }
 
 // Pads and gestures for phones; they trigger the same actions as the keys.
-new TouchControls(canvas, (action) => game.performAction(action));
+new TouchControls(canvas, (action, eventTimeStampMs) =>
+  game.performAction(action, eventTimeStampMs),
+);
 
 const debugNavigation =
   debugTimeline === null ? null : new DebugNavigation(debugTimeline.canvas, game, musicPlayer);

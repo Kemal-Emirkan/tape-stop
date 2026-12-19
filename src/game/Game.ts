@@ -1,5 +1,7 @@
 import {
   CANVAS_WIDTH_PX,
+  MAX_FRAME_TIME_SEC,
+  MAX_INPUT_LAG_SEC,
   MIN_SCROLL_SPEED_PX_PER_SEC,
   OBSTACLE_WIDTH_PX,
   STARTING_LIVES,
@@ -27,6 +29,19 @@ const SPAWN_LOOKAHEAD_SEC = CANVAS_WIDTH_PX / MIN_SCROLL_SPEED_PX_PER_SEC;
 
 /** Lives an immortal player never drops below. */
 const IMMORTAL_MIN_LIVES = 1;
+
+/** Converts event timestamps (ms) to seconds. */
+const MS_PER_SEC = 1000;
+
+/** Actions whose timing against the beat matters; they wait for the next step with their press time. */
+type TimedAction = Extract<PlayerAction, 'jump' | 'slide' | 'attack'>;
+
+/** A timed action that has been pressed but not yet handed to the player. */
+interface PendingPress {
+  action: TimedAction;
+  /** Song time of the key press. */
+  pressTimeSec: number;
+}
 
 /** One obstacle as the debug overlay sees it. */
 export interface ObstacleDebugInfo {
@@ -96,7 +111,10 @@ export class Game {
   private physics: Readonly<PhysicsSettings> = DEFAULT_PHYSICS;
 
   /** Debug: told about every jump, slide and attack that reaches the player; null without it. */
-  private onPlayerAction: ((action: PlayerAction) => void) | null = null;
+  private onPlayerAction: ((action: TimedAction, pressTimeSec: number) => void) | null = null;
+
+  /** Presses since the last step; the next step hands them to the player. */
+  private pendingPresses: PendingPress[] = [];
 
   /** Scroll speed over the song; a constant one while no run is active. */
   private scrollProfile: ScrollProfile = createConstantScrollProfile();
@@ -168,6 +186,7 @@ export class Game {
     this.corridor = new Corridor(this.context, this.scrollProfile);
     this.player = new Player(this.context, STARTING_LIVES, this.physics);
     this.obstacles = [];
+    this.pendingPresses = [];
     this.songTimeSec = 0;
     this.nextSpawnIndex = 0;
     this.isGameOver = false;
@@ -257,6 +276,7 @@ export class Game {
 
     this.songTimeSec = timeSec;
     this.player = new Player(this.context, this.player.lives, this.physics);
+    this.pendingPresses = [];
     this.corridor.update(this.songTimeSec);
     this.rebuildObstacles();
   }
@@ -294,9 +314,11 @@ export class Game {
    * Debug: registers a listener for every jump, slide and attack the player performs
    * during a run, e.g. to measure the tap offset against the beats.
    *
-   * @param listener - Called with the action, or null to remove the listener.
+   * @param listener - Called with the action and the song time of its press, or null to remove it.
    */
-  setPlayerActionListener(listener: ((action: PlayerAction) => void) | null): void {
+  setPlayerActionListener(
+    listener: ((action: TimedAction, pressTimeSec: number) => void) | null,
+  ): void {
     this.onPlayerAction = listener;
   }
 
@@ -386,6 +408,7 @@ export class Game {
     this.corridor.update(this.songTimeSec);
     // TODO(#13): decide in playtests whether player physics should follow the song time too.
     this.player.update(deltaSec);
+    this.applyPendingPresses();
 
     if (!this.player.isDead) {
       if (!this.isMeasuring) this.checkCollisions();
@@ -393,6 +416,53 @@ export class Game {
       this.isGameOver = true;
       this.onGameOver();
     }
+  }
+
+  /**
+   * Hands the presses since the last step to the player, each advanced by its age, so the
+   * action stands where it would be had it started on the press and not on this step.
+   * Without this, a press would act up to one step early or late depending on when it fell
+   * between two steps, which moves the press window off the beat.
+   * The age is song time; while a hit slows the music it differs slightly from the real
+   * time the player physics run on (see #13), well below a step.
+   */
+  private applyPendingPresses(): void {
+    const presses = this.pendingPresses;
+    this.pendingPresses = [];
+    if (this.player.isDead) return;
+
+    for (const press of presses) {
+      const ageSec = Math.min(
+        Math.max(this.songTimeSec - press.pressTimeSec, 0),
+        MAX_FRAME_TIME_SEC,
+      );
+      switch (press.action) {
+        case 'jump':
+          this.player.jump(ageSec);
+          break;
+        case 'slide':
+          this.player.slide(ageSec);
+          break;
+        case 'attack':
+          this.player.attack(ageSec);
+          break;
+      }
+    }
+  }
+
+  /**
+   * Song time of a key press. With the event's timestamp the time between the event and
+   * its handler is taken off, unless that delay is implausible.
+   *
+   * @param eventTimeStampMs - Event.timeStamp of the input, if known.
+   * @returns Song time of the press in seconds.
+   */
+  private getPressTimeSec(eventTimeStampMs: number | undefined): number {
+    const nowSongTimeSec = this.getSongTimeSec();
+    if (eventTimeStampMs === undefined) return nowSongTimeSec;
+    const lagSec = (performance.now() - eventTimeStampMs) / MS_PER_SEC;
+    if (lagSec < 0 || lagSec > MAX_INPUT_LAG_SEC) return nowSongTimeSec;
+    return nowSongTimeSec - lagSec;
   }
 
   /**
@@ -465,37 +535,35 @@ export class Game {
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
       const action = ACTION_BY_KEY.get(e.code);
-      if (action) this.performAction(action);
+      if (action) this.performAction(action, e.timeStamp);
     });
   }
 
   /**
    * Carries out a player action from any input: keyboard, touch pads or gestures.
+   * Jump, slide and attack take effect on the next step, timed from the press.
    * Does nothing outside a run; after death or win only restart works.
    *
    * @param action - Action to carry out.
+   * @param eventTimeStampMs - Event.timeStamp of the input, to time the press more exactly.
    */
-  performAction(action: PlayerAction): void {
+  performAction(action: PlayerAction, eventTimeStampMs?: number): void {
     if (!this.isRunning) return;
 
     // After death or win only restart works; the end screen offers the rest.
     if ((this.player.isDead || this.isWon) && action !== 'restart') return;
     const isFrozen = this.isPaused || this.isDebugHeld;
     if (isFrozen && action !== 'pause' && action !== 'restart') return;
-    if (action === 'jump' || action === 'slide' || action === 'attack') {
-      this.onPlayerAction?.(action);
-    }
 
     switch (action) {
       case 'jump':
-        this.player.jump();
-        break;
       case 'slide':
-        this.player.slide();
+      case 'attack': {
+        const pressTimeSec = this.getPressTimeSec(eventTimeStampMs);
+        this.pendingPresses.push({ action, pressTimeSec });
+        this.onPlayerAction?.(action, pressTimeSec);
         break;
-      case 'attack':
-        this.player.attack();
-        break;
+      }
       case 'pause':
         this.togglePause();
         break;

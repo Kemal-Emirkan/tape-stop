@@ -40,11 +40,12 @@ export class TouchControls {
    * Builds the pads and wires pads and gestures.
    *
    * @param canvas - Game canvas that receives the gestures.
-   * @param onAction - Called with the action of every pad hit or gesture.
+   * @param onAction - Called with the action of every pad hit or gesture and the
+   *   Event.timeStamp of the pointer event that triggered it.
    */
   constructor(
     canvas: HTMLCanvasElement,
-    private onAction: (action: PlayerAction) => void,
+    private onAction: (action: PlayerAction, eventTimeStampMs: number) => void,
   ) {
     const pads = document.getElementById(PADS_ID);
     if (pads === null) throw new Error('Touch pads element not found');
@@ -66,7 +67,7 @@ export class TouchControls {
     pad.addEventListener('pointerdown', (e) => {
       // No click delay and no focus, so a hit counts at once and Space/Enter stay free.
       e.preventDefault();
-      this.onAction(action);
+      this.onAction(action, e.timeStamp);
       pad.classList.add(HIT_CLASS);
       window.setTimeout(() => pad.classList.remove(HIT_CLASS), PAD_FLASH_MS);
     });
@@ -97,7 +98,7 @@ export class TouchControls {
       if (Math.abs(deltaYPx) < SWIPE_MIN_DISTANCE_PX) return;
       gesture.isHandled = true;
       // Screen y grows downwards: a negative delta is a swipe up.
-      this.onAction(deltaYPx < 0 ? 'jump' : 'slide');
+      this.onAction(deltaYPx < 0 ? 'jump' : 'slide', e.timeStamp);
     });
 
     const endGesture = (e: PointerEvent): void => {
@@ -105,7 +106,7 @@ export class TouchControls {
       if (gesture === null || gesture.pointerId !== e.pointerId) return;
       this.gesture = null;
       const isTap = !gesture.isHandled && e.timeStamp - gesture.timeMs <= TAP_MAX_DURATION_MS;
-      if (isTap && e.type === 'pointerup') this.onAction('attack');
+      if (isTap && e.type === 'pointerup') this.onAction('attack', e.timeStamp);
     };
     canvas.addEventListener('pointerup', endGesture);
     canvas.addEventListener('pointercancel', endGesture);
