@@ -152,7 +152,6 @@ const STRINGS_DE = {
   debugSyncNoTaps: 'Tap-Versatz: im Takt drücken',
   ratingPerfect: 'Perfekt',
   ratingGood: 'Gut',
-  ratingMissed: 'Verpasst',
 };
 
 /** One full set of user-facing texts; a missing or extra key fails to compile. */
@@ -296,7 +295,6 @@ const STRINGS_EN: Strings = {
   debugSyncNoTaps: 'Tap offset: press along to the beat',
   ratingPerfect: 'Perfect',
   ratingGood: 'Good',
-  ratingMissed: 'Missed',
 };
 
 /** Text set per language. */

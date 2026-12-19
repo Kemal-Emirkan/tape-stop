@@ -116,7 +116,7 @@ export const RATING_PERFECT_SEC = 0.04;
 
 /**
  * Largest distance between press and beat that is still rated good; about the narrowest press
- * window in play (slide at the lowest scroll speed). Further away is missed.
+ * window in play (slide at the lowest scroll speed). Further away is missed, which is not shown.
  */
 export const RATING_GOOD_SEC = 0.09;
 
@@ -140,9 +140,6 @@ export const RATING_PERFECT_COLOR = '#f9e2af';
 
 /** Text color of a good rating. */
 export const RATING_GOOD_COLOR = '#a6e3a1';
-
-/** Text color of a missed rating. */
-export const RATING_MISSED_COLOR = '#eba0ac';
 
 /** Height of the tucked cube while in the air; shrinks from the bottom. */
 export const JUMP_HEIGHT_PX = 20;

@@ -5,7 +5,6 @@ import {
   RATING_FONT,
   RATING_GOOD_COLOR,
   RATING_GOOD_SEC,
-  RATING_MISSED_COLOR,
   RATING_PERFECT_COLOR,
   RATING_PERFECT_SEC,
   RATING_RISE_PX,
@@ -16,12 +15,20 @@ import type { PlayerAction } from '../config/keyBindings';
 import { STRINGS } from '../config/strings';
 import type { ObstacleType } from '../audio/level/types';
 
-/** How well a press met its obstacle's beat. Feedback only; collisions decide hits. */
+/**
+ * How well a press met its obstacle's beat. Feedback only; collisions decide hits.
+ * "missed" (outside the good window or the wrong action) is never shown: the obstacle may
+ * still be cleared, and a missed label there feels like a punishment for a success. It
+ * only uses up the obstacle, so a second press cannot be rated against it.
+ */
 export type TimingRating = 'perfect' | 'good' | 'missed';
+
+/** Ratings that are shown above the player. */
+export type ShownTimingRating = Exclude<TimingRating, 'missed'>;
 
 /** A rating and the song time of the press it belongs to, for the display. */
 export interface ShownRating {
-  rating: TimingRating;
+  rating: ShownTimingRating;
   pressTimeSec: number;
 }
 
@@ -41,12 +48,19 @@ const ACTION_BY_TYPE: Record<ObstacleType, PlayerAction> = {
   middle: 'attack',
 };
 
-/** Text and color per rating. */
-const RATING_STYLES: Record<TimingRating, { text: string; color: string }> = {
+/** Text and color per shown rating. */
+const RATING_STYLES: Record<ShownTimingRating, { text: string; color: string }> = {
   perfect: { text: STRINGS.ratingPerfect, color: RATING_PERFECT_COLOR },
   good: { text: STRINGS.ratingGood, color: RATING_GOOD_COLOR },
-  missed: { text: STRINGS.ratingMissed, color: RATING_MISSED_COLOR },
 };
+
+/**
+ * @param rating - Any rating.
+ * @returns Whether the rating is shown above the player.
+ */
+export function isShownRating(rating: TimingRating): rating is ShownTimingRating {
+  return rating !== 'missed';
+}
 
 /** Horizontal center of the player; the text is centered on it. */
 const PLAYER_CENTER_X_PX = PLAYER_X_PX + PLAYER_SIZE_PX / 2;

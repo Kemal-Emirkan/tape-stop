@@ -13,7 +13,7 @@ import { Obstacle } from './Obstacle';
 import { DEFAULT_PHYSICS, getActionLeadSec, type PhysicsSettings } from './physics';
 import { Player } from './Player';
 import { createConstantScrollProfile, type ScrollProfile } from './scrollProfile';
-import { ratePress, renderRating, type ShownRating } from './timingRating';
+import { isShownRating, ratePress, renderRating, type ShownRating } from './timingRating';
 
 /** Reverse lookup of KEY_BINDINGS: key code -> action. */
 const ACTION_BY_KEY = new Map<string, PlayerAction>(
@@ -440,7 +440,7 @@ export class Game {
   private rateTiming(action: PlayerAction): void {
     const pressTimeSec = this.getSongTimeSec();
     const rating = ratePress(this.obstacles, action, pressTimeSec);
-    if (rating !== null) this.shownRating = { rating, pressTimeSec };
+    if (rating !== null && isShownRating(rating)) this.shownRating = { rating, pressTimeSec };
   }
 
   /** Draws the current game state; later objects are drawn on top. */
