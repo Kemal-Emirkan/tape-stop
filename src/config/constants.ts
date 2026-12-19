@@ -111,6 +111,27 @@ export const MIDDLE_OBSTACLE_COLOR = '#cba6f7';
 /** Fill color of an obstacle after it hit the player. */
 export const OBSTACLE_HIT_COLOR = '#d20f39';
 
+/** Width of a beat marker on the floor; it reaches the player's center exactly on the press time. */
+export const BEAT_CUE_MARKER_WIDTH_PX = 6;
+
+/** Height of a beat marker, measured down from the top of the floor. */
+export const BEAT_CUE_MARKER_HEIGHT_PX = 16;
+
+/** Gap between the top of the floor and the beat markers. */
+export const BEAT_CUE_MARKER_TOP_GAP_PX = 6;
+
+/** Color of the fixed target notch below the player that the markers run into. */
+export const BEAT_CUE_TARGET_COLOR = '#bac2de';
+
+/** How long the floor below the player flashes after a press time; fades out linearly. */
+export const BEAT_CUE_FLASH_SEC = 0.15;
+
+/** Extra width of the flash on each side of the player. */
+export const BEAT_CUE_FLASH_PADDING_PX = 8;
+
+/** Height of the flash, measured down from the top of the floor. */
+export const BEAT_CUE_FLASH_HEIGHT_PX = 28;
+
 /** Height of the tucked cube while in the air; shrinks from the bottom. */
 export const JUMP_HEIGHT_PX = 20;
 

@@ -7,6 +7,7 @@ import {
 import { KEY_BINDINGS, type PlayerAction } from '../config/keyBindings';
 import type { LevelMap, ObstacleType } from '../audio/level/types';
 import { Hud } from '../ui/Hud';
+import { renderBeatCue } from './beatCue';
 import { rectsOverlap, type Rect } from './collision';
 import { Corridor } from './Corridor';
 import { Obstacle } from './Obstacle';
@@ -430,6 +431,7 @@ export class Game {
     const { width, height } = this.context.canvas;
     this.context.clearRect(0, 0, width, height);
     this.corridor.render();
+    renderBeatCue(this.context, this.obstacles, this.songTimeSec, this.scrollProfile);
     for (const obstacle of this.obstacles) {
       if (!obstacle.isDestroyed) obstacle.render(this.songTimeSec);
     }
